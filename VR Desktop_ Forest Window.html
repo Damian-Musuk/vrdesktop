@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>VR Desktop — Forest Window</title>
+<meta name="claude:search" content="A 3D desktop wallpaper web app: a procedural forest seen through a window frame with desktop icons, a clock and a display panel. Switch between flat, side-by-side and top/bottom SBS for Virtual Desktop, red/cyan anaglyph and an Inficolor-style mode. Similar to a 3D screensaver or VR desktop.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block;width:100%;height:100%;cursor:none;touch-action:none}</style></head>
+<body><canvas id="c"></canvas><script>
+const cv=document.getElementById('c'),cx=cv.getContext('2d');
+const OA=document.createElement('canvas'),OB=document.createElement('canvas'),oa=OA.getContext('2d'),ob=OB.getContext('2d');
+let CW,CH,DPR;
+function resize(){DPR=Math.min(devicePixelRatio||1,2);CW=cv.width=OA.width=OB.width=innerWidth*DPR|0;CH=cv.height=OA.height=OB.height=innerHeight*DPR|0}
+addEventListener('resize',resize);resize();
+const RAT=[0,16/9,21/9,32/9],RN=['Auto','16:9','21:9','32:9'];
+const MODES=['Flat','SBS Top/Bottom','SBS Left/Right','3D Red/Cyan','Inficolor','VR'];
+const ICONS=[['🖥️','My Computer','pc'],['🎥','Videos','videos'],['🕹️','Games','games']];
+const yt=q=>'https://www.youtube.com/results?search_query='+encodeURIComponent(q);
+// Swap these for your own pre-selected SBS videos / games
+const VIDS=[['Forest walk in 3D','3d sbs forest walk','#2f6b45','🌲'],['Space flight in 3D','3d sbs space flight','#2a2f6b','🪐'],['Underwater in 3D','3d sbs underwater','#1f5f7a','🐠'],['Coaster ride in 3D','3d sbs roller coaster','#7a3a2a','🎢']];
+const GAMES=[['🚀 Space Cockpit','Original build: coming soon',null],['🤖 Mech Cockpit','Original build: coming soon',null],['🎮 SBS gameplay on YouTube','Opens a search for 3D side-by-side gameplay','3d sbs gameplay'],['➕ Your favourites','Edit the GAMES list in the source to add links',null]];
+let mode=0,SEP=34,aSel=0,A=16/9,AUTO=16/9,mx=800,my=450,win=null,hover=null,T=0,UI={},UL=[],toastT='',toastU=0;const t0=performance.now();
+const toast=(s,ms=4500)=>{toastT=s;toastU=performance.now()+ms};
+let sd=7;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
+const LAY=[.04,.16,.28,.4,.55].map((d,i)=>({d,trees:Array.from({length:[14,18,22,18,12][i]},()=>({u:rnd(),h:140+rnd()*160+i*50,w:60+rnd()*50+i*14,p:rnd()*6}))}));
+const FLY=Array.from({length:60},()=>({u:rnd(),v:rnd(),d:.3+rnd()*.7,p:rnd()*9,s:1+rnd()*2.5}));
+const ox=(d,s)=>s*(.5-d)*SEP;
+function tx(c,s,x,y,sz,col,al='center',wt=500){c.font=`${wt} ${sz}px system-ui,Segoe UI,sans-serif`;c.textAlign=al;c.textBaseline='middle';c.fillStyle=col;c.fillText(s,x,y)}
+function rr(c,r,rad,fill,stroke){c.beginPath();c.roundRect(r.x,r.y,r.w,r.h,rad);if(fill){c.fillStyle=fill;c.fill()}if(stroke){c.strokeStyle=stroke;c.lineWidth=2;c.stroke()}}
+function btn(c,id,label,on){const r=UI[id];rr(c,r,10,on?'rgba(255,214,120,.92)':hover===id?'rgba(255,255,255,.38)':'rgba(255,255,255,.16)','rgba(255,255,255,.35)');tx(c,label,r.x+r.w/2,r.y+r.h/2,15,on?'#2a1a08':'#fff')}
+function pine(c,x,by,w,h,sw){c.fillRect(x-w*.05,by-h*.14,w*.1,h*.14);for(let k=0;k<3;k++){const y0=by-h*.1-k*h*.27,tw=w*(1-k*.22);c.beginPath();c.moveTo(x-tw/2,y0);c.lineTo(x+sw*(k+1)/3,y0-h*.42);c.lineTo(x+tw/2,y0);c.fill()}}
+function buildUI(W){const u=[],P=(id,x,y,w,h)=>u.push({id,x,y,w,h});
+ ICONS.forEach((_,i)=>P('i'+i,95,110+i*120,110,105));P('trash',W-205,640,110,105);
+ const px=W-390;RAT.forEach((_,k)=>P('a'+k,px+17+k*68,196,62,34));P('fs',px+17,246,140,34);P('dm',px+167,246,46,34);P('dp',px+223,246,46,34);
+ const x0=W/2-415;MODES.forEach((_,k)=>P('m'+k,x0+k*140,792,130,88));
+ if(win){const wx=W/2-380,wy=150;P('win',wx,wy,760,480);P('x',wx+710,wy+10,40,36);
+  if(win=='videos')VIDS.forEach((_,k)=>P('r'+k,wx+30+k%2*370,wy+80+(k>>1)*190,330,170));
+  if(win=='games')GAMES.forEach((_,k)=>P('r'+k,wx+30,wy+80+k*92,700,80));}
+ UL=u;UI={};u.forEach(o=>UI[o.id]=o)}
+function modeIcon(c,k,x,y){c.save();c.translate(x,y);c.strokeStyle='#fff';c.lineWidth=2.5;
+ if(k==0)c.strokeRect(-22,-14,44,28);
+ if(k==1){c.strokeRect(-22,-15,44,13);c.strokeRect(-22,2,44,13)}
+ if(k==2){c.strokeRect(-23,-14,21,28);c.strokeRect(2,-14,21,28)}
+ if(k==3||k==4){c.fillStyle=k==3?'rgba(255,60,60,.85)':'rgba(255,0,255,.8)';c.fillRect(-25,-14,32,28);c.fillStyle=k==3?'rgba(60,230,255,.85)':'rgba(0,255,90,.8)';c.fillRect(-7,-14,32,28)}
+ if(k==5)tx(c,'🥽',0,2,34,'#fff');c.restore()}
+function eye(c,sg,W){const H=900,OP={x:70,y:70,w:W-140,h:700};
+ c.save();c.beginPath();c.rect(OP.x,OP.y,OP.w,OP.h);c.clip();
+ c.save();c.translate(ox(0,sg),0);let g=c.createLinearGradient(0,0,0,700);g.addColorStop(0,'#8fc7e6');g.addColorStop(1,'#f6f0cf');c.fillStyle=g;c.fillRect(-300,0,W+600,H);
+ g=c.createRadialGradient(W*.72,260,10,W*.72,260,380);g.addColorStop(0,'rgba(255,250,220,.95)');g.addColorStop(1,'rgba(255,250,220,0)');c.fillStyle=g;c.fillRect(-300,0,W+600,H);c.restore();
+ LAY.forEach((L,i)=>{const f=.85-i*.2,by=560+i*55;c.save();c.translate(ox(L.d,sg),0);
+  c.fillStyle=`rgb(${190*f+14*(1-f)|0},${215*f+60*(1-f)|0},${215*f+38*(1-f)|0})`;c.fillRect(-300,by,W+600,H);
+  L.trees.forEach(r=>pine(c,-150+r.u*(W+300),by,r.w,r.h,Math.sin(T*.8+r.p)*1.5*(i+1)));
+  if(i<4){c.fillStyle='rgba(228,240,235,.14)';c.fillRect(-300,by-120,W+600,H)}c.restore()});
+ c.save();c.translate(ox(.6,sg),0);c.fillStyle='#0f3320';c.fillRect(-300,720,W+600,200);c.restore();
+ c.save();c.translate(ox(.8,sg),0);c.fillStyle='#0a2416';pine(c,OP.x+20,810,330,720,Math.sin(T*.6)*4);pine(c,W-OP.x-10,810,290,640,Math.sin(T*.6+2)*4);c.restore();
+ FLY.forEach(f=>{c.save();c.translate(ox(f.d,sg),0);const x=OP.x+f.u*OP.w+Math.sin(T*.4+f.p)*30,y=OP.y+f.v*OP.h*.9+Math.cos(T*.3+f.p)*20,a=.4+.6*Math.sin(T*2+f.p)**2;
+  c.fillStyle='#fff6a8';c.globalAlpha=a*.25;c.beginPath();c.arc(x,y,f.s*4,0,7);c.fill();c.globalAlpha=a;c.beginPath();c.arc(x,y,f.s,0,7);c.fill();c.restore()});
+ c.restore();
+ // window frame (at screen plane)
+ g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#7a5030');g.addColorStop(1,'#35200f');c.fillStyle=g;c.beginPath();c.rect(0,0,W,H);c.rect(OP.x,OP.y,OP.w,OP.h);c.fill('evenodd');
+ c.strokeStyle='rgba(0,0,0,.55)';c.lineWidth=8;c.strokeRect(OP.x,OP.y,OP.w,OP.h);c.strokeStyle='rgba(255,220,170,.25)';c.lineWidth=3;c.strokeRect(6,6,W-12,H-12);
+ // icons
+ c.save();c.translate(ox(.75,sg),0);c.shadowColor='rgba(0,0,0,.7)';c.shadowBlur=8;
+ const ic=(r,e,l,hot)=>{c.save();c.shadowBlur=0;if(hot)rr(c,r,14,'rgba(255,255,255,.22)','rgba(255,255,255,.4)');c.restore();tx(c,e,r.x+r.w/2,r.y+44,54,'#fff');tx(c,l,r.x+r.w/2,r.y+90,17,'#fff')};
+ ICONS.forEach((o,i)=>ic(UI['i'+i],o[0],o[1],hover=='i'+i||win==o[2]));ic(UI.trash,'🗑️','Trash',hover=='trash');c.restore();
+ // clock
+ c.save();c.translate(ox(.8,sg),0);c.shadowColor='rgba(0,0,0,.6)';c.shadowBlur=24;const d=new Date();
+ tx(c,d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),W/2,400,150,'#fff','center',300);
+ tx(c,d.toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'}),W/2,495,32,'rgba(255,255,255,.92)','center',400);c.restore();
+ // display panel
+ c.save();c.translate(ox(.9,sg),0);const px=W-390;rr(c,{x:px,y:90,w:300,h:210},14,'rgba(14,22,28,.82)','rgba(255,255,255,.28)');
+ tx(c,'⚙ Display',px+17,112,18,'#fff','left',700);tx(c,`View  ${innerWidth} × ${innerHeight}`,px+17,138,15,'#d6e4ea','left');
+ tx(c,`Screen  ${screen.width} × ${screen.height} @${devicePixelRatio||1}x`,px+17,158,15,'#d6e4ea','left');tx(c,'Widescreen recommended for VR',px+17,178,13,'#ffd678','left');
+ RAT.forEach((_,k)=>btn(c,'a'+k,RN[k],aSel==k));btn(c,'fs','⛶ Fullscreen',!!document.fullscreenElement);btn(c,'dm','Depth −',false);btn(c,'dp','+',false);
+ tx(c,'Depth '+SEP,px+150,226,13,'#9fb4be');c.restore();
+ // toolbar
+ c.save();c.translate(ox(.7,sg),0);MODES.forEach((m,k)=>{const r=UI['m'+k],on=mode==k;rr(c,r,14,on?'rgba(255,214,120,.28)':hover=='m'+k?'rgba(255,255,255,.25)':'rgba(0,0,0,.35)',on?'#ffd678':'rgba(255,255,255,.3)');modeIcon(c,k,r.x+r.w/2,r.y+34);tx(c,m,r.x+r.w/2,r.y+72,14,on?'#ffd678':'#fff')});c.restore();
+ if(performance.now()<toastU){c.save();c.translate(ox(.85,sg),0);rr(c,{x:W/2-400,y:715,w:800,h:44},22,'rgba(10,16,22,.88)','rgba(255,214,120,.6)');tx(c,toastT,W/2,737,17,'#fff');c.restore()}
+ // window
+ if(win){c.save();c.translate(ox(.9,sg),0);const R=UI.win;c.shadowColor='rgba(0,0,0,.6)';c.shadowBlur=30;rr(c,R,16,'rgba(16,24,32,.95)','rgba(255,255,255,.3)');c.shadowBlur=0;
+  tx(c,{pc:'🖥️ My Computer',videos:'🎥 Videos · 3D SBS',games:'🕹️ Games'}[win],R.x+30,R.y+28,24,'#fff','left',600);btn(c,'x','✕',false);
+  if(win=='pc')[`Viewport    ${innerWidth} × ${innerHeight}`,`Screen        ${screen.width} × ${screen.height}  (${DPR}x pixels)`,`Stage          ${A.toFixed(2)}:1  (${RN[aSel]})`,`Mode           ${MODES[mode]}`,`Fullscreen  ${document.fullscreenElement?'on':'off'}`].forEach((s,i)=>tx(c,s,R.x+30,R.y+100+i*44,21,'#dfe9ef','left'));
+  if(win=='videos')VIDS.forEach((v,k)=>{const r=UI['r'+k],gg=c.createLinearGradient(r.x,r.y,r.x+r.w,r.y+r.h);gg.addColorStop(0,v[2]);gg.addColorStop(1,'#0c1a22');rr(c,r,12,gg,hover=='r'+k?'#ffd678':'rgba(255,255,255,.25)');tx(c,v[3],r.x+r.w/2,r.y+62,60,'#fff');tx(c,v[0],r.x+r.w/2,r.y+130,20,'#fff')});
+  if(win=='games')GAMES.forEach((v,k)=>{const r=UI['r'+k];rr(c,r,12,hover=='r'+k?'rgba(255,255,255,.2)':'rgba(255,255,255,.09)','rgba(255,255,255,.2)');tx(c,v[0],r.x+24,r.y+28,22,'#fff','left',600);tx(c,v[1],r.x+24,r.y+58,15,'#b9cbd4','left')});c.restore()}
+ // cursor (nearest depth)
+ c.save();c.translate(ox(1,sg)+mx,my);c.scale(1.25,1.25);c.shadowColor='rgba(0,0,0,.6)';c.shadowBlur=8;c.shadowOffsetY=4;c.beginPath();c.moveTo(0,0);c.lineTo(0,24);c.lineTo(6,19);c.lineTo(11,30);c.lineTo(15,28);c.lineTo(10,17.5);c.lineTo(18,17.5);c.closePath();
+ c.fillStyle=hover&&hover!='win'?'#ffd678':'#fff';c.fill();c.shadowColor='transparent';c.lineWidth=1.5;c.strokeStyle='#000';c.stroke();c.restore()}
+function vps(){if(mode==1)return[{x:0,y:0,w:CW,h:CH/2,kx:1,ky:.5},{x:0,y:CH/2,w:CW,h:CH/2,kx:1,ky:.5}];
+ if(mode==2)return[{x:0,y:0,w:CW/2,h:CH,kx:.5,ky:1},{x:CW/2,y:0,w:CW/2,h:CH,kx:.5,ky:1}];return[{x:0,y:0,w:CW,h:CH,kx:1,ky:1}]}
+function fit(v){const vw=v.w/v.kx,vh=v.h/v.ky;let sw,sh;if(vw/vh>A){sh=vh;sw=vh*A}else{sw=vw;sh=vw/A}return{k:sh/900,sx:(vw-sw)/2,sy:(vh-sh)/2}}
+function view(c,v,sg){c.save();c.beginPath();c.rect(v.x,v.y,v.w,v.h);c.clip();c.fillStyle='#000';c.fillRect(v.x,v.y,v.w,v.h);const f=fit(v);
+ c.translate(v.x+f.sx*v.kx,v.y+f.sy*v.ky);c.scale(f.k*v.kx,f.k*v.ky);eye(c,sg,900*A);c.restore()}
+function tint(c,col){c.globalCompositeOperation='multiply';c.fillStyle=col;c.fillRect(0,0,CW,CH);c.globalCompositeOperation='source-over'}
+function hit(){for(let i=UL.length-1;i>=0;i--){const o=UL[i];if(mx>=o.x&&mx<=o.x+o.w&&my>=o.y&&my<=o.y+o.h)return o.id}return null}
+function frame(now){T=(now-t0)/1000;const V=vps();AUTO=(V[0].w/V[0].kx)/(V[0].h/V[0].ky);const tg=aSel?RAT[aSel]:AUTO;A+=(tg-A)*.12;if(Math.abs(tg-A)<.002)A=tg;
+ const W=900*A;buildUI(W);hover=hit();
+ if(mode==0)view(cx,V[0],Math.max(-.8,Math.min(.8,(mx/W-.5)*1.2)));
+ else if(mode<3){view(cx,V[0],-1);view(cx,V[1],1)}
+ else{view(oa,V[0],-1);view(ob,V[0],1);tint(oa,mode==3?'#f00':'#f0f');tint(ob,mode==3?'#0ff':'#0f0');cx.fillStyle='#000';cx.fillRect(0,0,CW,CH);cx.drawImage(OA,0,0);cx.globalCompositeOperation='lighter';cx.drawImage(OB,0,0);cx.globalCompositeOperation='source-over'}
+ requestAnimationFrame(frame)}
+function place(e){const px=e.clientX*DPR,py=e.clientY*DPR,V=vps(),v=V.find(v=>px>=v.x&&px<v.x+v.w&&py>=v.y&&py<v.y+v.h)||V[0],f=fit(v);
+ mx=((px-v.x)/v.kx-f.sx)/f.k;my=((py-v.y)/v.ky-f.sy)/f.k}
+function setMode(k){if(k==5){toast('Native WebXR mode is next on the list. For now use SBS Left/Right in Virtual Desktop.',6000);return}mode=k;toast('Mode: '+MODES[k]+(k==1||k==2?' · now switch your viewer to SBS 3D':''),5000)}
+function fs(){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()}
+function act(id){if(!id)return;
+ if(id[0]=='i'&&id.length==2)win=ICONS[+id[1]][2];
+ else if(id=='trash')toast('🗑️ Trash is empty');
+ else if(id=='x')win=null;
+ else if(id=='fs')fs();else if(id=='dm')SEP=Math.max(0,SEP-6);else if(id=='dp')SEP=Math.min(90,SEP+6);
+ else if(id[0]=='a')aSel=+id.slice(1);
+ else if(id[0]=='m')setMode(+id.slice(1));
+ else if(id[0]=='r'){const k=+id.slice(1);if(win=='videos')open(yt(VIDS[k][1]),'_blank');if(win=='games'){const g=GAMES[k];g[2]?open(yt(g[2]),'_blank'):toast(g[1])}}}
+addEventListener('pointermove',place);
+cv.addEventListener('pointerdown',e=>{place(e);buildUI(900*A);act(hit())});
+addEventListener('keydown',e=>{if(e.key=='f'||e.key=='F')fs();else if(e.key=='Escape')win=null;else if(e.key>='1'&&e.key<='6')setMode(+e.key-1)});
+if(/Quest|OculusBrowser|Pico|VR/i.test(navigator.userAgent)){mode=2;toast('VR browser detected: SBS Left/Right selected',6000)}
+else toast('Press F for fullscreen · keys 1–6 switch modes · in Virtual Desktop pick an SBS mode',2400);
+setTimeout(()=>{if(aSel==0&&AUTO<2.1){aSel=2;toast('Widescreen 21:9 enabled: best for VR headsets',5000)}},2500);
+requestAnimationFrame(frame);
+</script></body></html>
