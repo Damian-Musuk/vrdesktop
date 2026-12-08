@@ -36,7 +36,7 @@
 
     const RAT = [0, 16 / 9, 21 / 9, 32 / 9], RN = ['Auto', '16:9', '21:9', '32:9'];
     const MODES = ['Flat', 'SBS Top/Bottom', 'SBS Left/Right', '3D Red/Cyan', 'Inficolor', 'VR'];
-    const ENVIRONMENTS = ['Forrest', 'Ocean'];
+    const ENVIRONMENTS = ['Forrest', 'Ocean', 'Beach'];
     const ICONS = [['🖥️', 'My Computer', 'pc'], ['🎥', 'Videos', 'videos'], ['🖼️', 'Pictures', 'pictures'], ['🕹️', 'Games', 'games']];
     const yt = q => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q);
     const VIDEO_URL = 'https://archive.org/download/demo_3d_sbs__hd___1080p__1080_x_1920__3dff/demo_3d_sbs__hd___1080p__1080_x_1920__3dff.ia.mp4';
@@ -74,7 +74,12 @@
       pics.push(item);
       return pics.length - 1;
     }
+    function addProceduralPic(title, draw, fmt) {
+      pics.push({ title, fmt: fmt || 'sbs', swap: false, draw, ready: true, err: false });
+      return pics.length - 1;
+    }
     USER_PICS.forEach(([title, src, fmt]) => addImagePic(title, src, fmt));
+    addProceduralPic('Sunny Beach', drawBeach, 'sbs');
     const fileInput = document.createElement('input');
     fileInput.type = 'file'; fileInput.accept = 'image/*'; fileInput.multiple = true; fileInput.style.display = 'none';
     document.body.appendChild(fileInput);
@@ -126,6 +131,203 @@
       c.restore();
     }
 
+    function drawGull(c, x, y, sc, flap, dir, alpha = 1) {
+      c.save(); c.translate(x, y); c.scale(dir * sc, sc); c.globalAlpha = alpha;
+      const lift = flap * 11, tip = flap * 16;
+      c.lineCap = 'round'; c.lineJoin = 'round';
+      // back wing
+      c.beginPath(); c.moveTo(-2, -1); c.quadraticCurveTo(-11, -10 - lift * .7, -24, -6 - tip); c.quadraticCurveTo(-13, -5 - lift * .4, -4, 1); c.closePath();
+      c.fillStyle = '#dde5ed'; c.fill(); c.strokeStyle = 'rgba(70,90,110,.55)'; c.lineWidth = 1.2; c.stroke();
+      // dark wingtip (back)
+      c.beginPath(); c.moveTo(-19, -7 - tip * .82); c.lineTo(-24, -6 - tip); c.lineTo(-18, -5 - tip * .7); c.closePath(); c.fillStyle = '#2d3a46'; c.fill();
+      // body & beak
+      c.fillStyle = '#fbfdff'; c.beginPath(); c.ellipse(0, 1, 9, 3, 0, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(8, 0, 2.7, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#e89335'; c.beginPath(); c.moveTo(10.2, -.6); c.lineTo(14.5, .4); c.lineTo(10.2, 1.3); c.closePath(); c.fill();
+      // front wing
+      c.beginPath(); c.moveTo(-1, 0); c.quadraticCurveTo(3, -12 - lift, -16, -9 - tip * 1.05); c.quadraticCurveTo(-6, -5 - lift * .5, 2, 1.5); c.closePath();
+      c.fillStyle = '#ffffff'; c.fill(); c.strokeStyle = 'rgba(65,85,105,.65)'; c.lineWidth = 1.2; c.stroke();
+      c.beginPath(); c.moveTo(-12, -9.2 - tip * .86); c.lineTo(-16, -9 - tip * 1.05); c.lineTo(-11, -7.2 - tip * .75); c.closePath(); c.fillStyle = '#26323d'; c.fill();
+      c.restore();
+    }
+
+    function drawBeach(c, sg, W) {
+      const LOOP = 48, TAU = Math.PI * 2, p = (((T % LOOP) + LOOP) % LOOP) / LOOP;
+      const shoreY = x => 552 + Math.sin((x / W) * Math.PI * 1.15 - .3) * 24 + Math.sin(x * .007) * 6;
+
+      // Sky & sun (deep background)
+      c.save(); c.translate(ox(.02, sg), 0);
+      let g = c.createLinearGradient(0, 0, 0, 360);
+      g.addColorStop(0, '#2c7ec4'); g.addColorStop(.58, '#72c2e8'); g.addColorStop(1, '#f8e6c7');
+      c.fillStyle = g; c.fillRect(-300, 0, W + 600, 365);
+      const sunX = W * .72, sunY = 185;
+      g = c.createRadialGradient(sunX, sunY, 6, sunX, sunY, 220);
+      g.addColorStop(0, 'rgba(255,248,214,.92)'); g.addColorStop(.32, 'rgba(255,236,184,.36)'); g.addColorStop(1, 'rgba(255,232,185,0)');
+      c.fillStyle = g; c.fillRect(-300, 0, W + 600, 380);
+      c.fillStyle = '#fff8dc'; c.beginPath(); c.arc(sunX, sunY, 36, 0, TAU); c.fill();
+      c.restore();
+
+      // Distant coastal headland
+      c.save(); c.translate(ox(.08, sg), 0);
+      c.fillStyle = 'rgba(84,128,156,.36)';
+      c.beginPath(); c.moveTo(-300, 342); c.quadraticCurveTo(W * .04, 314, W * .24, 342); c.lineTo(-300, 342); c.fill();
+      c.restore();
+
+      // Drifting sunlit clouds on seamless loop
+      const clouds = [[.08, 125, 110, 26, .06], [.31, 165, 86, 20, .11], [.54, 112, 130, 28, .06], [.78, 148, 92, 22, .11], [.93, 182, 74, 18, .06]];
+      clouds.forEach(([u, cy, cw, ch, d]) => {
+        c.save(); c.translate(ox(d, sg), 0);
+        const cxp = ((u + p) % 1) * (W + 600) - 300;
+        c.fillStyle = 'rgba(255,252,245,.74)';
+        [[0, 0, cw * .52, ch], [-cw * .34, ch * .24, cw * .34, ch * .72], [cw * .34, ch * .22, cw * .36, ch * .74], [cw * .08, -ch * .34, cw * .3, ch * .7]].forEach(([dx, dy, rx, ry]) => {
+          c.beginPath(); c.ellipse(cxp + dx, cy + dy, rx, ry, 0, 0, TAU); c.fill();
+        });
+        c.restore();
+      });
+
+      // Ocean base & sun sparkles
+      c.save(); c.translate(ox(.18, sg), 0);
+      g = c.createLinearGradient(0, 336, 0, 610);
+      g.addColorStop(0, '#0a6184'); g.addColorStop(.38, '#1389a6'); g.addColorStop(.78, '#38c0c8'); g.addColorStop(1, '#79dfd5');
+      c.fillStyle = g; c.fillRect(-300, 336, W + 600, 280);
+      for (let i = 0; i < 20; i++) {
+        const sy = 345 + i * 7.2, sx = sunX + Math.sin(i * 1.9 + p * TAU * 6) * (10 + i * 2.4);
+        const sw = 20 + Math.sin(i * 2.3 + p * TAU * 12) * 14;
+        c.globalAlpha = .16 + .16 * Math.sin(i * 1.4 + p * TAU * 16) ** 2;
+        c.fillStyle = '#fff5cc'; c.fillRect(sx - sw / 2, sy, sw, 2);
+      }
+      c.globalAlpha = 1; c.restore();
+
+      // Traveling offshore swells moving toward shore
+      for (let i = 0; i < 6; i++) {
+        const u = (i / 6 + p * 8) % 1;
+        const wy = 342 + Math.pow(u, 1.42) * 192;
+        const alpha = Math.sin(u * Math.PI);
+        c.save(); c.translate(ox(.18 + u * .15, sg), 0);
+        c.beginPath();
+        for (let x = -300; x <= W + 300; x += 26) {
+          const yy = wy + Math.sin(x * .009 + i * 1.7 + p * TAU * 8) * (1.4 + u * 3.2);
+          if (x === -300) c.moveTo(x, yy); else c.lineTo(x, yy);
+        }
+        c.strokeStyle = `rgba(6,62,86,${(.22 * alpha).toFixed(3)})`; c.lineWidth = 3 + u * 4; c.stroke();
+        c.strokeStyle = `rgba(232,251,255,${(.55 * alpha).toFixed(3)})`; c.lineWidth = 1.2 + u * 2.1; c.stroke();
+        c.restore();
+      }
+
+      // Sandy beach & wet-sand sheen
+      c.save(); c.translate(ox(.5, sg), 0);
+      const sand = c.createLinearGradient(0, 520, 0, 810);
+      sand.addColorStop(0, '#efd09c'); sand.addColorStop(.45, '#daae73'); sand.addColorStop(1, '#ba8850');
+      c.fillStyle = sand;
+      c.beginPath(); c.moveTo(-300, shoreY(-300) - 24);
+      for (let x = -260; x <= W + 300; x += 40) c.lineTo(x, shoreY(x) - 24);
+      c.lineTo(W + 300, 820); c.lineTo(-300, 820); c.closePath(); c.fill();
+
+      const sheen = .28 + .15 * Math.sin(p * TAU * 6 - 1.1);
+      c.fillStyle = `rgba(136,92,48,${sheen.toFixed(3)})`;
+      c.beginPath();
+      for (let x = -300; x <= W + 300; x += 32) {
+        const y = shoreY(x) - 18;
+        if (x === -300) c.moveTo(x, y); else c.lineTo(x, y);
+      }
+      for (let x = W + 300; x >= -300; x -= 32) c.lineTo(x, shoreY(x) + 60);
+      c.closePath(); c.fill();
+      c.restore();
+
+      // Rolling surf waves washing onto and receding from the beach
+      for (let w = 0; w < 2; w++) {
+        const wp = (p * 6 + w * .5) % 1;
+        const surge = wp < .42 ? Math.sin((wp / .42) * Math.PI * .5) : Math.cos(((wp - .42) / .58) * Math.PI * .5);
+        const adv = -10 + surge * 62;
+        const edgeY = x => shoreY(x) + adv + Math.sin(x * .016 + w * 2.5 + wp * TAU) * 5 + Math.sin(x * .039 - wp * TAU * 2) * 2.5;
+        c.save(); c.translate(ox(.42 + w * .04, sg), 0);
+        c.beginPath();
+        for (let x = -300; x <= W + 300; x += 24) {
+          const y = shoreY(x) - 65;
+          if (x === -300) c.moveTo(x, y); else c.lineTo(x, y);
+        }
+        for (let x = W + 300; x >= -300; x -= 24) c.lineTo(x, edgeY(x));
+        c.closePath();
+        c.fillStyle = `rgba(52,184,200,${(.36 + .18 * surge).toFixed(3)})`; c.fill();
+
+        c.beginPath();
+        for (let x = -300; x <= W + 300; x += 20) {
+          const y = edgeY(x);
+          if (x === -300) c.moveTo(x, y); else c.lineTo(x, y);
+        }
+        c.strokeStyle = `rgba(255,255,255,${(.34 + .26 * surge).toFixed(3)})`; c.lineWidth = 8; c.stroke();
+        c.strokeStyle = `rgba(255,255,255,${(.72 + .24 * surge).toFixed(3)})`; c.lineWidth = 2.6; c.stroke();
+
+        if (wp > .34) {
+          c.beginPath();
+          for (let x = -300; x <= W + 300; x += 24) {
+            const y = edgeY(x) - 8;
+            if (x === -300) c.moveTo(x, y); else c.lineTo(x, y);
+          }
+          c.strokeStyle = `rgba(255,255,255,${(.32 * (1 - (wp - .34) / .66)).toFixed(3)})`; c.lineWidth = 1.6; c.stroke();
+        }
+        c.restore();
+      }
+
+      // Foreground shells & coastal sea grass
+      c.save(); c.translate(ox(.62, sg), 0);
+      [[W * .76, 686, 1], [W * .81, 710, -1], [W * .22, 694, 1]].forEach(([sx, sy, rot]) => {
+        c.save(); c.translate(sx, sy); c.rotate(rot * .3);
+        c.fillStyle = '#f6dfbe'; c.beginPath(); c.ellipse(0, 0, 8, 5, 0, 0, TAU); c.fill();
+        c.strokeStyle = 'rgba(155,105,65,.45)'; c.lineWidth = 1; c.stroke(); c.restore();
+      });
+      c.restore();
+
+      c.save(); c.translate(ox(.68, sg), 0);
+      [[155, 775, 5], [185, 780, 4], [W - 150, 778, 5]].forEach(([gx, gy, count], idx) => {
+        for (let b = 0; b < count; b++) {
+          const sway = Math.sin(p * TAU * 12 + idx + b * .7) * 8;
+          c.beginPath(); c.moveTo(gx + b * 8, gy);
+          c.quadraticCurveTo(gx + b * 8 + sway * .5, gy - 32, gx + b * 8 + (b - 2) * 7 + sway, gy - 58 - (b % 2) * 14);
+          c.strokeStyle = b % 2 ? '#5a8f49' : '#73a657'; c.lineWidth = 3; c.lineCap = 'round'; c.stroke();
+        }
+      });
+      c.restore();
+
+      // Framing palm fronds in upper-left foreground
+      c.save(); c.translate(ox(.76, sg), 0);
+      for (let f = 0; f < 5; f++) {
+        const ang = -.15 + f * .26 + Math.sin(p * TAU * 8 + f * .7) * .03;
+        c.save(); c.translate(65, 118); c.rotate(ang);
+        c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(95, -18, 185, 22);
+        c.strokeStyle = '#244d26'; c.lineWidth = 4; c.stroke();
+        c.fillStyle = '#2e6330';
+        for (let l = 25; l < 175; l += 14) {
+          const ly = -l * .06 + (l * l) * .0009;
+          c.beginPath(); c.ellipse(l, ly + 10, 4, 15, .45, 0, TAU); c.fill();
+        }
+        c.restore();
+      }
+      c.restore();
+
+      // Occasional seagulls flying overhead on the loop
+      if (p >= .04 && p <= .24) {
+        const u = (p - .04) / .20, gx = -100 + u * (W + 200);
+        const gy = 175 - Math.sin(u * Math.PI) * 52 + Math.sin(u * TAU * 2) * 6;
+        const glide = 1 - .74 * Math.exp(-Math.pow((u - .52) / .14, 2));
+        const flap = Math.sin(u * TAU * 6) * glide + (1 - glide) * .22;
+        const alpha = Math.min(1, u * 8) * Math.min(1, (1 - u) * 8);
+        c.save(); c.translate(ox(.58, sg), 0);
+        drawGull(c, gx, gy, 1.05, flap, 1, alpha);
+        c.restore();
+      }
+      if (p >= .54 && p <= .71) {
+        const u = (p - .54) / .17, gx = W + 80 - u * (W + 160);
+        const gy = 138 - Math.sin(u * Math.PI) * 26 + Math.sin(u * TAU * 2) * 4;
+        const glide = 1 - .7 * Math.exp(-Math.pow((u - .48) / .15, 2));
+        const flap = Math.sin(u * TAU * 5.5) * glide + (1 - glide) * .18;
+        const alpha = Math.min(1, u * 8) * Math.min(1, (1 - u) * 8) * .82;
+        c.save(); c.translate(ox(.26, sg), 0);
+        drawGull(c, gx, gy, .58, flap, -1, alpha);
+        c.restore();
+      }
+    }
+
     function buildUI(W) {
       // Record depth layer `d` with each hit region so hit() applies the exact same ox(d, sg) shift used when rendering
       const u = [], P = (id, x, y, w, h, d = .5) => u.push({ id, x, y, w, h, d });
@@ -137,7 +339,7 @@
       P('fs', px + 17, 246, 140, 34, .9);
       P('dm', px + 167, 246, 46, 34, .9);
       P('dp', px + 223, 246, 46, 34, .9);
-      ENVIRONMENTS.forEach((_, k) => P('e' + k, px + 17 + k * 126, 316, 120, 34, .9));
+      ENVIRONMENTS.forEach((_, k) => P('e' + k, px + 17 + k * 91, 316, 84, 34, .9));
 
       const x0 = W / 2 - 415;
       MODES.forEach((_, k) => P('m' + k, x0 + k * 140, 792, 130, 88, .7));
@@ -204,7 +406,8 @@
           c.save(); c.translate(ox(f.d, sg), 0); const x = OP.x + f.u * OP.w + Math.sin(T * .4 + f.p) * 30, y = OP.y + f.v * OP.h * .9 + Math.cos(T * .3 + f.p) * 20, a = .4 + .6 * Math.sin(T * 2 + f.p) ** 2;
           c.fillStyle = '#fff6a8'; c.globalAlpha = a * .25; c.beginPath(); c.arc(x, y, f.s * 4, 0, 7); c.fill(); c.globalAlpha = a; c.beginPath(); c.arc(x, y, f.s, 0, 7); c.fill(); c.restore()
         });
-      } else drawOcean(c, sg, W);
+      } else if (environment == 1) drawOcean(c, sg, W);
+      else drawBeach(c, sg, W);
       c.restore();
 
       // window frame (at screen plane)
@@ -407,6 +610,16 @@
 
     function drawPicEye(c, pic, vp, sg, thumb) {
       rr(c, vp, 8, '#05080b', thumb ? 'rgba(255,255,255,.15)' : 'rgba(255,255,255,.2)');
+      if (pic && pic.draw) {
+        const eyeSg = thumb || pic.fmt === '2d' ? 0 : (pic.swap ? -sg : sg);
+        const bw = 1460, bh = 700, s = Math.max((vp.w - 2) / bw, (vp.h - 2) / bh);
+        c.save(); c.beginPath(); c.roundRect(vp.x + 1, vp.y + 1, vp.w - 2, vp.h - 2, 7); c.clip();
+        c.translate(vp.x + vp.w / 2 - (bw * s) / 2 - 70 * s, vp.y + vp.h / 2 - (bh * s) / 2 - 70 * s);
+        c.scale(s, s);
+        pic.draw(c, eyeSg, 1600);
+        c.restore();
+        return;
+      }
       if (!pic || !pic.ready) { tx(c, pic?.err ? 'Image failed to load' : 'Loading image…', vp.x + vp.w / 2, vp.y + vp.h / 2, thumb ? 13 : 18, '#d6e4ea'); return }
       const el = pic.el, iw = el.naturalWidth || el.width, ih = el.naturalHeight || el.height;
       if (!iw || !ih) return;
