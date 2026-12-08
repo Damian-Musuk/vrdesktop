@@ -57,7 +57,7 @@
       ['Coral Reef', 'images/coral_reef_sbs.jpg', 'sbs']
     ];
 
-    let mode = 0, environment = 0, SEP = 34, aSel = 0, A = 16 / 9, AUTO = 16 / 9, mx = 800, my = 450, activeSg = 0, win = null, hover = null, T = 0, UI = {}, UL = [], toastT = '', toastU = 0, video = null, dragControl = null, picIdx = 0, picPage = 0;
+    let mode = 0, environment = 0, wallpaperPic = null, SEP = 34, aSel = 0, A = 16 / 9, AUTO = 16 / 9, mx = 800, my = 450, activeSg = 0, win = null, hover = null, T = 0, UI = {}, UL = [], toastT = '', toastU = 0, video = null, dragControl = null, picIdx = 0, picPage = 0;
     const pics = [];
     function inferPicFmt(name, w, h) {
       if (/tb|top.?bottom|over.?under/i.test(name)) return 'tb';
@@ -365,7 +365,7 @@
           P('picnext', wx + 118, wy + 420, 86, 38, .9);
           P('picfmt', wx + 290, wy + 420, 148, 38, .9);
           P('picswap', wx + 448, wy + 420, 108, 38, .9);
-          P('fullscreen', wx + 566, wy + 420, 170, 38, .9);
+          P('makewall', wx + 566, wy + 420, 170, 38, .9);
         }
         if (win == 'games') GAMES.forEach((_, k) => P('r' + k, wx + 30, wy + 80 + k * 92, 700, 80, .9));
         if (win == 'player') {
@@ -391,7 +391,8 @@
     function eye(c, sg, W) {
       const H = 900, OP = { x: 70, y: 70, w: W - 140, h: 700 };
       c.save(); c.beginPath(); c.rect(OP.x, OP.y, OP.w, OP.h); c.clip();
-      if (environment == 0) {
+      if (wallpaperPic) drawPicWallpaper(c, wallpaperPic, OP, sg, W);
+      else if (environment == 0) {
         c.save(); c.translate(ox(0, sg), 0); let g = c.createLinearGradient(0, 0, 0, 700); g.addColorStop(0, '#8fc7e6'); g.addColorStop(1, '#f6f0cf'); c.fillStyle = g; c.fillRect(-300, 0, W + 600, H);
         g = c.createRadialGradient(W * .72, 260, 10, W * .72, 260, 380); g.addColorStop(0, 'rgba(255,250,220,.95)'); g.addColorStop(1, 'rgba(255,250,220,0)'); c.fillStyle = g; c.fillRect(-300, 0, W + 600, H); c.restore();
         LAY.forEach((L, i) => {
@@ -439,7 +440,7 @@
       btn(c, 'dp', '+', false);
       tx(c, 'Depth ' + SEP, px + 150, 226, 13, '#9fb4be');
       tx(c, 'Environment', px + 17, 295, 14, '#d6e4ea', 'left', 600);
-      ENVIRONMENTS.forEach((name, k) => btn(c, 'e' + k, name, environment == k));
+      ENVIRONMENTS.forEach((name, k) => btn(c, 'e' + k, name, !wallpaperPic && environment == k));
       c.restore();
 
       // toolbar
@@ -505,7 +506,8 @@
           const fmtLabel = (PIC_FMTS.find(f => f[0] == p?.fmt) || PIC_FMTS[0])[1];
           btn(c, 'picfmt', 'Mode: ' + fmtLabel, false);
           btn(c, 'picswap', 'Swap L/R', !!p?.swap);
-          btn(c, 'fullscreen', document.fullscreenElement ? '⛶ Exit FS' : '⛶ Fullscreen', !!document.fullscreenElement);
+          const isWall = wallpaperPic === p;
+          btn(c, 'makewall', isWall ? '✓ Wallpaper' : '🖼️ Make Wallpaper', isWall);
         }
 
         if (win == 'games') GAMES.forEach((v, k) => {
@@ -608,6 +610,32 @@
       }
     }
 
+    function picSource(pic, sg, useStereo) {
+      if (!pic || !pic.ready || pic.draw) return null;
+      const el = pic.el, iw = el.naturalWidth || el.width, ih = el.naturalHeight || el.height;
+      if (!iw || !ih) return null;
+      const stereo = pic.fmt !== '2d', rightPass = useStereo && stereo && mode >= 1 && mode <= 4 && sg > 0;
+      const eyeIdx = pic.swap ? (rightPass ? 0 : 1) : (rightPass ? 1 : 0);
+      let sx = 0, sy = 0, sw = iw, sh = ih, dw = iw, dh = ih;
+      if (pic.fmt === 'sbs' || pic.fmt === 'hsbs') { sw = Math.floor(iw / 2); sx = eyeIdx * sw; dw = pic.fmt === 'hsbs' ? sw * 2 : sw }
+      else if (pic.fmt === 'tb') { sh = Math.floor(ih / 2); sy = eyeIdx * sh; dh = sh }
+      return { el, sx, sy, sw, sh, dw, dh };
+    }
+
+    function drawPicWallpaper(c, pic, OP, sg, W) {
+      if (pic.draw) {
+        const eyeSg = pic.fmt === '2d' ? 0 : (pic.swap ? -sg : sg);
+        pic.draw(c, eyeSg, W);
+        return;
+      }
+      const src = picSource(pic, sg, true);
+      if (!src) { c.fillStyle = '#05080b'; c.fillRect(OP.x, OP.y, OP.w, OP.h); return }
+      const shiftX = mode == 0 ? ox(.2, sg) : 0, bleed = mode == 0 ? 50 : 0;
+      const s = Math.max((OP.w + bleed) / src.dw, OP.h / src.dh);
+      const w = src.dw * s, h = src.dh * s;
+      c.drawImage(src.el, src.sx, src.sy, src.sw, src.sh, OP.x + (OP.w - w) / 2 + shiftX, OP.y + (OP.h - h) / 2, w, h);
+    }
+
     function drawPicEye(c, pic, vp, sg, thumb) {
       rr(c, vp, 8, '#05080b', thumb ? 'rgba(255,255,255,.15)' : 'rgba(255,255,255,.2)');
       if (pic && pic.draw) {
@@ -620,18 +648,12 @@
         c.restore();
         return;
       }
-      if (!pic || !pic.ready) { tx(c, pic?.err ? 'Image failed to load' : 'Loading image…', vp.x + vp.w / 2, vp.y + vp.h / 2, thumb ? 13 : 18, '#d6e4ea'); return }
-      const el = pic.el, iw = el.naturalWidth || el.width, ih = el.naturalHeight || el.height;
-      if (!iw || !ih) return;
-      const stereo = pic.fmt !== '2d', rightPass = !thumb && stereo && mode >= 1 && mode <= 4 && sg > 0;
-      const eyeIdx = pic.swap ? (rightPass ? 0 : 1) : (rightPass ? 1 : 0);
-      let sx = 0, sy = 0, sw = iw, sh = ih, dw = iw, dh = ih;
-      if (pic.fmt === 'sbs' || pic.fmt === 'hsbs') { sw = Math.floor(iw / 2); sx = eyeIdx * sw; dw = pic.fmt === 'hsbs' ? sw * 2 : sw }
-      else if (pic.fmt === 'tb') { sh = Math.floor(ih / 2); sy = eyeIdx * sh; dh = sh }
-      const pad = thumb ? 2 : 8, s = Math.min((vp.w - pad) / dw, (vp.h - pad) / dh);
-      const w = dw * s, h = dh * s;
+      const src = picSource(pic, sg, !thumb);
+      if (!src) { tx(c, pic?.err ? 'Image failed to load' : 'Loading image…', vp.x + vp.w / 2, vp.y + vp.h / 2, thumb ? 13 : 18, '#d6e4ea'); return }
+      const pad = thumb ? 2 : 8, s = Math.min((vp.w - pad) / src.dw, (vp.h - pad) / src.dh);
+      const w = src.dw * s, h = src.dh * s;
       c.save(); c.beginPath(); c.roundRect(vp.x + 1, vp.y + 1, vp.w - 2, vp.h - 2, 7); c.clip();
-      c.drawImage(el, sx, sy, sw, sh, vp.x + (vp.w - w) / 2, vp.y + (vp.h - h) / 2, w, h);
+      c.drawImage(src.el, src.sx, src.sy, src.sw, src.sh, vp.x + (vp.w - w) / 2, vp.y + (vp.h - h) / 2, w, h);
       c.restore();
     }
 
@@ -683,8 +705,16 @@
         else video.pause();
       }
       else if (id == 'fullscreen') {
-        if (win == 'viewer') fs();
-        else if (!document.fullscreenElement) { const p = cv.requestFullscreen?.(); if (p && p.catch) p.catch(() => toast('Fullscreen is unavailable in this browser.', 5000)) }
+        if (!document.fullscreenElement) { const p = cv.requestFullscreen?.(); if (p && p.catch) p.catch(() => toast('Fullscreen is unavailable in this browser.', 5000)) }
+      }
+      else if (id == 'makewall' && pics[picIdx]) {
+        if (wallpaperPic === pics[picIdx]) {
+          wallpaperPic = null;
+          toast('Wallpaper restored: ' + ENVIRONMENTS[environment]);
+        } else {
+          wallpaperPic = pics[picIdx];
+          toast('Wallpaper set: ' + pics[picIdx].title);
+        }
       }
       else if (id == 'openpic') fileInput.click();
       else if (id == 'backpics') win = 'pictures';
@@ -701,7 +731,7 @@
       else if (id == 'fs') fs();
       else if (id == 'dm') SEP = Math.max(0, SEP - 6);
       else if (id == 'dp') SEP = Math.min(90, SEP + 6);
-      else if (id[0] == 'e') { environment = +id.slice(1); toast('Environment: ' + ENVIRONMENTS[environment]) }
+      else if (id[0] == 'e') { wallpaperPic = null; environment = +id.slice(1); toast('Environment: ' + ENVIRONMENTS[environment]) }
       else if (id[0] == 'a') aSel = +id.slice(1);
       else if (id[0] == 'm') setMode(+id.slice(1));
       else if (id[0] == 'r') {
