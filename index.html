@@ -83,6 +83,7 @@
     }
     USER_PICS.forEach(([title, src, fmt]) => addImagePic(title, src, fmt));
     addProceduralPic('Sunny Beach', drawBeach, 'sbs');
+    const BUILTIN_PICS = pics.length; // only built-in pictures can be remembered as wallpaper (opened files don't survive a reload)
     const fileInput = document.createElement('input');
     fileInput.type = 'file'; fileInput.accept = 'image/*'; fileInput.multiple = true; fileInput.style.display = 'none';
     document.body.appendChild(fileInput);
@@ -873,7 +874,7 @@
 
     function setMode(k) {
       if (k == 5) { toast('Native WebXR mode is next on the list. For now use SBS Left/Right in Virtual Desktop.', 6000); return }
-      mode = k;
+      mode = k; saveSettings();
       toast('Mode: ' + MODES[k] + (k == 1 || k == 2 ? ' · now switch your viewer to SBS 3D' : ''), 5000);
     }
 
@@ -896,11 +897,45 @@
       motionTargetY = -clamp(delta(e.beta, motionBaseBeta) / 25) * 12;
     }
 
+    // Remember settings between visits
+    const SETTINGS_KEY = 'vrdesktop-settings';
+    let tiltPending = false; // saved tilt-on that still needs a tap so iOS can show its permission prompt
+    function saveSettings() {
+      try {
+        const wi = pics.indexOf(wallpaperPic), wall = wi >= 0 && wi < BUILTIN_PICS ? wi : -1;
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify({ environment, wall, wallFmt: wallpaperPic?.fmt, wallSwap: !!wallpaperPic?.swap, mode, aSel, SEP, tilt: motionEnabled || tiltPending }));
+      } catch { }
+    }
+    function startMotion() {
+      motionBaseBeta = motionBaseGamma = null; motionEnabled = true; tiltPending = false;
+      if (!motionListenerAdded) { window.addEventListener('deviceorientation', onDeviceOrientation, { passive: true }); motionListenerAdded = true }
+    }
+    function restoreTilt() {
+      const O = window.DeviceOrientationEvent; if (!O) return;
+      if (typeof O.requestPermission != 'function') { startMotion(); return }
+      // iOS: works without a tap only if permission is still remembered; otherwise re-enable on the first tap
+      tiltPending = true;
+      O.requestPermission().then(p => { if (p == 'granted') startMotion() }).catch(() => { });
+    }
+    function loadSettings() {
+      let st; try { st = JSON.parse(localStorage.getItem(SETTINGS_KEY)) } catch { }
+      if (!st || typeof st != 'object') return false;
+      const int = (v, n, d) => Number.isInteger(v) && v >= 0 && v < n ? v : d;
+      environment = int(st.environment, ENVIRONMENTS.length, 0);
+      const wp = pics[int(st.wall, BUILTIN_PICS, -1)];
+      if (wp) { wallpaperPic = wp; if (PIC_FMTS.some(f => f[0] == st.wallFmt)) wp.fmt = st.wallFmt; wp.swap = !!st.wallSwap }
+      mode = int(st.mode, 5, 0); aSel = int(st.aSel, RAT.length, 0);
+      if (Number.isFinite(st.SEP)) SEP = Math.max(0, Math.min(90, st.SEP));
+      if (st.tilt) restoreTilt();
+      return true;
+    }
+
     async function togglePhoneMotion() {
+      if (tiltPending) tiltPending = false;
       if (motionEnabled) {
         motionEnabled = false; motionBaseBeta = motionBaseGamma = null;
         motionTargetX = motionTargetY = 0;
-        toast('Tilt parallax off');
+        toast('Tilt parallax off'); saveSettings();
         return;
       }
       const Orientation = window.DeviceOrientationEvent;
@@ -914,12 +949,7 @@
           const permission = await Orientation.requestPermission();
           if (permission != 'granted') { toast('Motion permission was not granted.', 6000); return }
         }
-        motionBaseBeta = motionBaseGamma = null;
-        motionEnabled = true;
-        if (!motionListenerAdded) {
-          window.addEventListener('deviceorientation', onDeviceOrientation, { passive: true });
-          motionListenerAdded = true;
-        }
+        startMotion(); saveSettings();
         toast('Tilt parallax on. Tilt the phone to move the background.', 5000);
       } catch (error) {
         const detail = error instanceof Error ? ` ${error.message}` : '';
@@ -927,7 +957,8 @@
       }
     }
 
-    function act(id) {
+    function act(id) { actOn(id); saveSettings() }
+    function actOn(id) {
       if (!id) return;
       if (id[0] == 'i' && id.length == 2) { if (win == 'player' && video) video.pause(); win = ICONS[+id[1]][2] }
       else if (id == 'trash') toast('🗑️ Trash is empty');
@@ -987,7 +1018,7 @@
       else if (!id && win) act('x');
       else act(id);
     });
-    cv.addEventListener('click', e => { place(e); buildUI(900 * A); if (hit(activeSg) == 'motion') act('motion') });
+    cv.addEventListener('click', e => { place(e); buildUI(900 * A); if (hit(activeSg) == 'motion') act('motion'); else if (tiltPending) togglePhoneMotion() });
     addEventListener('keydown', e => {
       if (e.key == 'f' || e.key == 'F') fs();
       else if (e.key == 'Escape') { if (win == 'player' && video) video.pause(); win = null }
@@ -996,10 +1027,11 @@
       else if (e.key >= '1' && e.key <= '6') setMode(+e.key - 1);
     });
 
-    if (/Quest|OculusBrowser|Pico|VR/i.test(navigator.userAgent)) { mode = 2; toast('VR browser detected: SBS Left/Right selected', 6000) }
+    const hadSettings = loadSettings();
+    if (!hadSettings && /Quest|OculusBrowser|Pico|VR/i.test(navigator.userAgent)) { mode = 2; toast('VR browser detected: SBS Left/Right selected', 6000) }
     else if (innerWidth / innerHeight < 800 / 900) toast('Red/Cyan for anaglyph glasses', 3500);
     else toast('Press F for fullscreen · keys 1–6 switch modes · in Virtual Desktop pick an SBS mode', 2400);
-    setTimeout(() => { if (aSel == 0 && AUTO > 1.25 && AUTO < 2.1) { aSel = 2; toast('Widescreen 21:9 enabled: best for VR headsets', 5000) } }, 2500);
+    setTimeout(() => { if (!hadSettings && aSel == 0 && AUTO > 1.25 && AUTO < 2.1) { aSel = 2; toast('Widescreen 21:9 enabled: best for VR headsets', 5000) } }, 2500);
     requestAnimationFrame(frame);
   </script>
 </body>
