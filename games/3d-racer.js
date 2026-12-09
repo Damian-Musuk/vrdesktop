@@ -1,12 +1,12 @@
 (() => {
   'use strict';
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), colors=['#e5c94f','#44a9d1','#55a76e','#b767b4','#e47e4d'];
-  let active=false,phase='title',clock=0,goTime=0,roadTravel=0,steer=0,speed=0,playerLane=0,turbo=1,damage=0,flash=0,layout=null;
+  let active=false,phase='title',clock=0,goTime=0,roadTravel=0,steer=0,speed=0,playerLane=0,turbo=1,damage=0,flash=0,mountainSway=0,layout=null;
   const keys=new Set(), cars=[], held=new Map();
   const shift=(z,sg,sep)=>((.5-z)*sg*sep*1.22);
   function enter(){active=true;phase='title';clock=0;keys.clear();held.clear()}
   function exit(){active=false;keys.clear();held.clear()}
-  function reset(){clock=0;goTime=0;roadTravel=0;steer=0;speed=0;playerLane=0;turbo=1;damage=0;flash=0;cars.length=0;for(let i=0;i<7;i++)cars.push({z:.12+i*.115,lane:[-.58,.05,.58][i%3],color:colors[i%colors.length],hit:false,cruise:.055+Math.random()*.08});phase='lights'}
+  function reset(){clock=0;goTime=0;roadTravel=0;steer=0;speed=0;playerLane=0;turbo=1;damage=0;flash=0;mountainSway=0;cars.length=0;for(let i=0;i<7;i++)cars.push({z:.12+i*.115,lane:[-.58,.05,.58][i%3],color:colors[i%colors.length],hit:false,cruise:.055+Math.random()*.08});phase='lights'}
   // Exponential perspective gives the foreground much more visual weight than the horizon.
   function depth(z){return (Math.exp(3.2*clamp(z,0,1))-1)/(Math.exp(3.2)-1)}
   function curveAt(z){return Math.sin((roadTravel*.08+z*.72))*0.23+Math.sin(roadTravel*.03+z*1.9)*.08}
@@ -22,6 +22,9 @@
     const max=boost?1.35:1;speed=clamp(speed+(accel?1.15: -.19)*dt-(brake?1.9*dt:0),0,max);if(boost){turbo=Math.max(0,turbo-dt*.34);speed=Math.min(max,speed+dt*.75)}else turbo=Math.min(1,turbo+dt*.045);
     steer+=(Number(left)-Number(right)-steer)*Math.min(1,dt*8);playerLane=clamp(playerLane-steer*dt*(.45+speed*.72),-.72,.72);
     roadTravel+=speed*dt*.12;
+    // Let the distant mountains lag behind the road's bends, moving opposite the turn.
+    const targetMountainSway=-curveAt(.9);
+    mountainSway+=(targetMountainSway-mountainSway)*(1-Math.exp(-dt*1.2));
     if(flash>0)flash-=dt;cars.forEach(car=>{car.z-=dt*car.cruise;car.hit=false;if(car.z<-.04){car.z=1.08+Math.random()*.12;car.lane=[-.58,.05,.58][Math.random()*3|0];car.cruise=.055+Math.random()*.08}});keepTrafficSpaced();
     for(const car of cars){if(car.z>.88&&car.z<.99&&Math.abs(car.lane-playerLane)<.22&&!car.hit){speed*=.45;damage=Math.min(1,damage+.35);flash=.45;car.hit=true;car.z=-.15}}
     damage=Math.max(0,damage-dt*.012);
@@ -32,12 +35,13 @@
     poly(c,[[-w*.29,-h*.08],[-w*.16,-h*.26],[w*.16,-h*.26],[w*.3,-h*.07]],'#94c8d1');c.fillStyle=player?'#f7d64c':'#ff786a';c.fillRect(-w*.39,h*.28,w*.16,h*.12);c.fillRect(w*.23,h*.28,w*.16,h*.12);
     if(player&&Math.abs(bank)>.08){const side=Math.sign(bank);poly(c,side>0?[[w*.39,h*.25],[w*.52,h*.3],[w*.43,h*.54],[w*.31,h*.49]]:[[-w*.39,h*.25],[-w*.52,h*.3],[-w*.43,h*.54],[-w*.31,h*.49]],'#873c4a');c.fillStyle='#f39d7e';c.fillRect(side>0?w*.38:-w*.49,h*.4,w*.1,h*.07)}
     if(player){c.fillStyle='#f6d54b';c.fillRect(-w*.11,-h*.31,w*.22,h*.83);c.fillStyle='#283042';c.fillRect(-w*.26,h*.46,w*.52,h*.08)}c.restore()}
-  function draw(c,sg,W,OP,sep=34){layout={OP,W,sep};const{x,y,w,h}=OP,H=y+h,hor=y+h*(.31+hillAt()),mid=x+w*.5,horizonSway=curveAt(0)*w*.55;
+  function draw(c,sg,W,OP,sep=34){layout={OP,W,sep};const{x,y,w,h}=OP,H=y+h,hor=y+h*(.35+hillAt()),mid=x+w*.5;
     let sky=c.createLinearGradient(0,y,0,hor);sky.addColorStop(0,'#168de1');sky.addColorStop(1,'#f3ba83');c.fillStyle=sky;c.fillRect(x,y,w,hor-y);
-    // distant ridges and rolling fields carry small depth offsets; foreground scenery shifts farther in each eye.
-    for(let r=0;r<3;r++){const z=.035+r*.04,dy=shift(z,sg,sep)+horizonSway*(1-z);c.save();c.translate(dy,0);c.fillStyle=['#a8459a','#ca5b92','#d88c80'][r];c.beginPath();c.moveTo(x,hor+r*13);for(let i=0;i<=16;i++){let px=x+w*i/16;c.lineTo(px,hor+r*13-13-Math.sin(i*2.4+r)*10)}c.lineTo(x+w,hor+36);c.fill();c.restore()}
+    const roadTop=hor+h*.15;
     const groundY=hor+h*.13;c.fillStyle='#b9d649';c.fillRect(x,hor,w,h*.36);c.fillStyle='#79aa32';c.fillRect(x,groundY+h*.18,w,H-groundY-h*.18);
-    const roadTop=hor+h*.15,roadBottom=H,topHalf=w*.035,bottomHalf=w*.47;
+    // Distant ridges sit at the road's vanishing point and drift opposite its bends.
+    for(let r=0;r<3;r++){const z=.035+r*.04,dy=shift(z,sg,sep)+mountainSway*w*.42*(1-z),ridgeY=roadTop+r*h*.008;c.save();c.translate(dy,0);c.fillStyle=['#a8459a','#ca5b92','#d88c80'][r];c.beginPath();c.moveTo(x,ridgeY);for(let i=0;i<=16;i++){let px=x+w*i/16;c.lineTo(px,ridgeY-h*(.035+Math.sin(i*2.4+r)*.012))}c.lineTo(x+w,ridgeY+h*.035);c.fill();c.restore()}
+    const roadBottom=H,topHalf=w*.035,bottomHalf=w*.47;
     const edge=(z,side)=>mid+curveAt(z)*w*.55+shift(depth(z),sg,sep)+(side<0?-1:1)*(topHalf+(bottomHalf-topHalf)*depth(z));
     // Match the road's moving bands with long, shallow streaks in both fields.
     for(let i=0;i<26;i++){
