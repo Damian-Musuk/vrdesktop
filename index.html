@@ -133,8 +133,8 @@
     function emoji(c, s, x, y, sz) { const e = emojiSprite(s, sz); c.drawImage(e.img, x - e.w / 2, y - e.h / 2, e.w, e.h) }
     function tx3D(c, s, x, y, sz, wt, mw) {
       c.save();
-      for (let depth = 5; depth > 0; depth--) tx(c, s, x + depth, y + depth, sz, 'rgba(8,18,24,.75)', 'center', wt, mw);
-      c.shadowColor = 'rgba(0,0,0,.75)'; c.shadowBlur = 12; c.shadowOffsetY = 4;
+      for (let depth = 5; depth > 0; depth--) tx(c, s, x + depth * FS, y + depth * FS, sz, 'rgba(8,18,24,.75)', 'center', wt, mw);
+      c.shadowColor = 'rgba(0,0,0,.75)'; c.shadowBlur = 12 * FS; c.shadowOffsetY = 4 * FS;
       tx(c, s, x, y, sz, '#fff', 'center', wt, mw);
       c.restore();
     }
@@ -581,22 +581,23 @@
       c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = 8; c.strokeRect(OP.x, OP.y, OP.w, OP.h); c.strokeStyle = 'rgba(255,220,170,.25)'; c.lineWidth = 3; c.strokeRect(6, 6, W - 12, H - 12);
 
       // icons
-      c.save(); c.translate(uox(.75, sg), 0); c.shadowColor = 'rgba(0,0,0,.7)'; c.shadowBlur = 8;
+      c.save(); c.translate(uox(.75, sg), 0); c.shadowColor = 'rgba(0,0,0,.7)'; c.shadowBlur = 8 * FS;
       const ic = (r, e, l, hot) => {
         const center = r.x + r.w / 2;
-        c.save(); c.shadowBlur = 0; if (hot) rr(c, r, 14, 'rgba(255,255,255,.22)', 'rgba(255,255,255,.4)'); c.restore();
-        emoji(c, e, center, r.y + 44, Math.min(68, 54 + W * .012));
-        c.save(); c.shadowBlur = 0; c.font = '500 17px system-ui,Segoe UI,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 4; c.strokeStyle = 'rgba(0,0,0,.55)'; c.strokeText(l, center, r.y + 90); c.restore();
-        tx(c, l, center, r.y + 90, 17, '#fff');
+        const bounds = { x: center - r.w * FS / 2, y: r.y, w: r.w * FS, h: r.h * FS };
+        c.save(); c.shadowBlur = 0; if (hot) rr(c, bounds, 14 * FS, 'rgba(255,255,255,.22)', 'rgba(255,255,255,.4)'); c.restore();
+        emoji(c, e, center, r.y + 44 * FS, 68 * FS);
+        c.save(); c.shadowBlur = 0; c.font = `500 ${17 * FS}px system-ui,Segoe UI,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 4 * FS; c.strokeStyle = 'rgba(0,0,0,.55)'; c.strokeText(l, center, r.y + 90 * FS); c.restore();
+        tx(c, l, center, r.y + 90 * FS, 17 * FS, '#fff');
       };
       ICONS.forEach((o, i) => ic(UI['i' + i], o[0], o[1], hover == 'i' + i || win == o[2]));
       ic(UI.trash, '🗑️', 'Trash', hover == 'trash');
       c.restore();
 
       // clock
-      c.save(); c.translate(uox(.8, sg), 0); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 24; const d = new Date();
-      tx3D(c, d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), W / 2, 95, Math.min(150, W * .27), 300, W - 32);
-      tx3D(c, d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }), W / 2, 158, Math.min(32, W * .045), 400, W - 32);
+      c.save(); c.translate(uox(.8, sg), 0); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 24 * FS; const d = new Date();
+      tx3D(c, d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), W / 2, 95 * FS, 150 * FS, 300, W - 32);
+      tx3D(c, d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }), W / 2, 158 * FS, 32 * FS, 400, W - 32);
       c.restore();
 
       // toolbar
