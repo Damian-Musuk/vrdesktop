@@ -593,7 +593,7 @@
         const center = r.x + r.w / 2;
         const bounds = { x: center - r.w * FS / 2, y: r.y, w: r.w * FS, h: r.h * FS };
         c.save(); c.shadowBlur = 0; if (hot) rr(c, bounds, 14 * FS, 'rgba(255,255,255,.22)', 'rgba(255,255,255,.4)'); c.restore();
-        const iconSize = phone ? 42 * PX : 68, iconY = r.y + (phone ? (landscapePhone ? 28 : 31) * PX : 44);
+        const iconSize = phone ? 34 * PX : 58, iconY = r.y + (phone ? (landscapePhone ? 28 : 31) * PX : 44);
         const labelY = r.y + (phone ? (landscapePhone ? 59 : 64) * PX : 90 * FS), labelSize = phone ? 14 * PX : 17 * FS;
         emoji(c, e, center, iconY, iconSize);
         c.save(); c.shadowBlur = 0; c.font = `500 ${labelSize}px system-ui,Segoe UI,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = (phone ? 3 * PX : 4 * FS); c.strokeStyle = 'rgba(0,0,0,.55)'; c.strokeText(l, center, labelY); c.restore();
@@ -605,7 +605,7 @@
 
       // clock
       c.save(); c.translate(uox(.8, sg), 0); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 24 * FS; const d = new Date();
-      const timeY = phone ? 46 * PX : 95 * FS, dateY = phone ? 78 * PX : 158 * FS;
+      const timeY = phone ? 46 * PX : 95 * FS, dateY = phone ? 82 * PX : 170 * FS;
       tx3D(c, d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), W / 2, timeY, phone ? 50 * PX : 150 * FS, 300, W - 32);
       tx3D(c, d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }), W / 2, dateY, phone ? 16 * PX : 32 * FS, 400, W - 32);
       c.restore();
