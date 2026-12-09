@@ -27,6 +27,7 @@
 </head>
 
 <body><canvas id="c"></canvas>
+  <script src="games/space-cockpit.js"></script>
   <script>
     const cv = document.getElementById('c'), cx = cv.getContext('2d');
     const OA = document.createElement('canvas'), OB = document.createElement('canvas'), oa = OA.getContext('2d'), ob = OB.getContext('2d');
@@ -44,7 +45,7 @@
     // Swap these for your own pre-selected SBS videos / games
     const VIDS = [['3D SBS Demo', 'Hosted Internet Archive video', '#28546b', '▶️', VIDEO_URL]];
     const GAMES = [
-      ['🚀 Space Cockpit', 'Original build: coming soon', null],
+      ['🚀 Space Cockpit', 'Asteroids and saucer attack · playable in 3D', 'space-cockpit'],
       ['🤖 Mech Cockpit', 'Original build: coming soon', null],
       ['🎮 SBS gameplay on YouTube', 'Opens a search for 3D side-by-side gameplay', '3d sbs gameplay'],
       ['➕ Your favourites', 'Edit the GAMES list in the source to add links', null]
@@ -60,7 +61,7 @@
 
     let mode = 0, environment = 0, wallpaperPic = null, SEP = 34, aSel = 0, A = 16 / 9, AUTO = 16 / 9, mx = 800, my = 450, activeSg = 0, win = null, hover = null, T = 0, UI = {}, UL = [], toastT = '', toastU = 0, video = null, dragControl = null, picIdx = 0, picPage = 0;
     let motionEnabled = false, motionListenerAdded = false, motionBaseBeta = null, motionBaseGamma = null;
-    let FS = 1, PX = 1; // PX converts CSS pixels to the canvas's 900-unit stage
+    let FS = 1, PX = 1, gameFrameTime = 0; // PX converts CSS pixels to the canvas's 900-unit stage
     let motionX = 0, motionY = 0, motionTargetX = 0, motionTargetY = 0;
     const pics = [];
     function inferPicFmt(name, w, h) {
@@ -511,6 +512,11 @@
     }
 
     function phoneLayout() { return Math.min(innerWidth, innerHeight) < 600 }
+    function frameOpening(W) {
+      const H = 900, phoneScreen = phoneLayout(), landscapeScreen = phoneScreen && innerWidth > innerHeight;
+      const side = landscapeScreen ? 130 * FS : 70 * FS, top = phoneScreen && !landscapeScreen ? 130 * FS : 70 * FS, bottom = landscapeScreen ? 70 * FS : 130 * FS;
+      return { x: side, y: top, w: W - 2 * side, h: H - top - bottom };
+    }
     function compactLayout(W) { return W < 800 || phoneLayout() }
     function visibleModeIndexes(W) { return phoneLayout() ? [] : compactLayout(W) ? PHONE_MODE_IDS : MODES.map((_, k) => k) }
 
@@ -646,11 +652,10 @@
     }
 
     function eye(c, sg, W) {
-      const H = 900, phoneScreen = phoneLayout(), landscapeScreen = phoneScreen && innerWidth > innerHeight;
-      const side = landscapeScreen ? 130 * FS : 70 * FS, top = phoneScreen && !landscapeScreen ? 130 * FS : 70 * FS, bottom = landscapeScreen ? 70 * FS : 130 * FS;
-      const OP = { x: side, y: top, w: W - 2 * side, h: H - top - bottom };
+      const H = 900, OP = frameOpening(W), phone = phoneLayout(), landscapePhone = phone && innerWidth > innerHeight;
       c.save(); c.beginPath(); c.rect(OP.x, OP.y, OP.w, OP.h); c.clip();
-      if (wallpaperPic) drawPicWallpaper(c, wallpaperPic, OP, sg, W);
+      if (SpaceCockpit.isActive()) SpaceCockpit.draw(c, sg, W, OP, SEP);
+      else if (wallpaperPic) drawPicWallpaper(c, wallpaperPic, OP, sg, W);
       else if (environment == 0) drawForrest(c, sg, W);
       else if (environment == 1) drawWindmill(c, sg, W);
       else if (environment == 2) drawBeach(c, sg, W);
@@ -660,10 +665,11 @@
       // window frame (at screen plane)
       let g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#7a5030'); g.addColorStop(1, '#35200f'); c.fillStyle = g; c.beginPath(); c.rect(0, 0, W, H); c.rect(OP.x, OP.y, OP.w, OP.h); c.fill('evenodd');
       c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = 8; c.strokeRect(OP.x, OP.y, OP.w, OP.h); c.strokeStyle = 'rgba(255,220,170,.25)'; c.lineWidth = 3; c.strokeRect(6, 6, W - 12, H - 12);
+      if (SpaceCockpit.isActive()) SpaceCockpit.drawForeground(c, sg, W, OP, SEP);
 
       // icons
+      if (!SpaceCockpit.isActive()) {
       c.save(); c.translate(uox(.75, sg), 0); c.shadowColor = 'rgba(0,0,0,.7)'; c.shadowBlur = 8 * FS;
-      const phone = phoneLayout(), landscapePhone = phone && innerWidth > innerHeight;
       const ic = (r, e, l, hot) => {
         const center = r.x + r.w / 2;
         const bounds = { x: center - r.w * FS / 2, y: r.y, w: r.w * FS, h: r.h * FS };
@@ -677,6 +683,7 @@
       ICONS.forEach((o, i) => ic(UI['i' + i], o[0], o[1], hover == 'i' + i || win == o[2]));
       ic(UI.trash, '🗑️', 'Trash', hover == 'trash');
       c.restore();
+      }
 
       // clock
       c.save(); c.translate(uox(.8, sg), 0); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 24 * FS; const d = new Date();
@@ -939,6 +946,8 @@
 
     function frame(now) {
       T = (now - t0) / 1000; const V = vps(); AUTO = (V[0].w / V[0].kx) / (V[0].h / V[0].ky);
+      if (SpaceCockpit.isActive()) { const dt = gameFrameTime ? (now - gameFrameTime) / 1000 : 0; SpaceCockpit.update(dt, now); gameFrameTime = now }
+      else gameFrameTime = 0;
       motionX += (motionTargetX - motionX) * .12;
       motionY += (motionTargetY - motionY) * .12;
       const tg = aSel ? RAT[aSel] : AUTO; A += (tg - A) * .12; if (Math.abs(tg - A) < .002) A = tg;
@@ -1100,30 +1109,41 @@
         const k = +id.slice(1);
         if (win == 'videos') openVideoPlayer(VIDS[k]?.[4] || VIDEO_URL);
         if (win == 'pictures') { picIdx = picPage * 6 + k; win = 'viewer' }
-        if (win == 'games') { const g = GAMES[k]; g[2] ? open(yt(g[2]), '_blank') : toast(g[1]) }
+        if (win == 'games') {
+          const g = GAMES[k];
+          if (g[2] == 'space-cockpit') { win = null; SpaceCockpit.enter() }
+          else g[2] ? open(yt(g[2]), '_blank') : toast(g[1]);
+        }
       }
     }
 
-    addEventListener('pointermove', e => { place(e); if (dragControl) updatePlayerControl(dragControl) });
-    addEventListener('pointerup', () => dragControl = null);
-    addEventListener('pointercancel', () => dragControl = null);
+    addEventListener('pointermove', e => { place(e); if (SpaceCockpit.isActive()) SpaceCockpit.pointerMove(mx, my, e.pointerId, e.pointerType); if (dragControl) updatePlayerControl(dragControl) });
+    addEventListener('pointerup', e => { dragControl = null; if (SpaceCockpit.isActive()) SpaceCockpit.pointerUp(e.pointerId) });
+    addEventListener('pointercancel', e => { dragControl = null; if (SpaceCockpit.isActive()) SpaceCockpit.pointerUp(e.pointerId) });
     addEventListener('dragover', e => e.preventDefault());
     addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer?.files?.length) loadLocalPicFiles(e.dataTransfer.files) });
     cv.addEventListener('pointerdown', e => {
       place(e); buildUI(900 * A); const id = hit(activeSg);
+      if (SpaceCockpit.isActive()) {
+        const W = 900 * A, OP = frameOpening(W);
+        if (mx >= OP.x && mx <= OP.x + OP.w && my >= OP.y && my <= OP.y + OP.h) { SpaceCockpit.pointerDown(mx, my, W, OP, SEP, e.pointerId, e.pointerType); return }
+        if (!id || id[0] != 'm') return;
+      }
       if (id == 'seek' || id == 'volume') { dragControl = id; updatePlayerControl(id) }
       else if (id == 'motion') { } // handled on click: iOS only allows the motion permission prompt from a click/touchend gesture
       else if (!id && win) act('x');
       else act(id);
     });
-    cv.addEventListener('click', e => { place(e); buildUI(900 * A); if (hit(activeSg) == 'motion') act('motion'); else if (tiltPending) togglePhoneMotion() });
+    cv.addEventListener('click', e => { if (SpaceCockpit.isActive()) return; place(e); buildUI(900 * A); if (hit(activeSg) == 'motion') act('motion'); else if (tiltPending) togglePhoneMotion() });
     addEventListener('keydown', e => {
+      if (SpaceCockpit.isActive() && SpaceCockpit.keyDown(e.key)) { e.preventDefault(); return }
       if (e.key == 'f' || e.key == 'F') fs();
       else if (e.key == 'Escape') { if (win == 'player' && video) video.pause(); win = null }
       else if (win == 'viewer' && e.key == 'ArrowLeft') act('picprev');
       else if (win == 'viewer' && e.key == 'ArrowRight') act('picnext');
       else if (e.key >= '1' && e.key <= '6') setMode(+e.key - 1);
     });
+    addEventListener('keyup', e => { if (SpaceCockpit.isActive()) SpaceCockpit.keyUp(e.key) });
 
     const hadSettings = loadSettings();
     if (!hadSettings && /Quest|OculusBrowser|Pico|VR/i.test(navigator.userAgent)) { mode = 2; toast('VR browser detected: SBS Left/Right selected', 6000) }
