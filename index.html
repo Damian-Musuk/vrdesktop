@@ -37,7 +37,7 @@
     const RAT = [0, 16 / 9, 21 / 9, 32 / 9], RN = ['Auto', '16:9', '21:9', '32:9'];
     const MODES = ['Flat', 'SBS Top/Bottom', 'SBS Left/Right', '3D Red/Cyan', 'Inficolor', 'VR'];
     const PHONE_MODE_IDS = [0, 3, 4, 5], PHONE_MODE_LABELS = ['Flat', 'Red/Cyan', 'Inficolor', 'VR'];
-    const ENVIRONMENTS = ['Forrest', 'Ocean', 'Beach', 'Snow'];
+    const ENVIRONMENTS = ['Forrest', 'Windmill', 'Beach', 'Snow'];
     const ICONS = [['🖥️', 'My Computer', 'pc'], ['🎥', 'Videos', 'videos'], ['🖼️', 'Pictures', 'pictures'], ['🕹️', 'Games', 'games']];
     const yt = q => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q);
     const VIDEO_URL = 'https://archive.org/download/demo_3d_sbs__hd___1080p__1080_x_1920__3dff/demo_3d_sbs__hd___1080p__1080_x_1920__3dff.ia.mp4';
@@ -142,26 +142,88 @@
     function btn(c, id, label, on) { const r = UI[id]; if (!r) return; rr(c, r, 10, on ? 'rgba(255,214,120,.92)' : hover === id ? 'rgba(255,255,255,.38)' : 'rgba(255,255,255,.16)', 'rgba(255,255,255,.35)'); tx(c, label, r.x + r.w / 2, r.y + r.h / 2, 15, on ? '#2a1a08' : '#fff') }
     function pine(c, x, by, w, h, sw) { c.fillRect(x - w * .05, by - h * .14, w * .1, h * .14); for (let k = 0; k < 3; k++) { const y0 = by - h * .1 - k * h * .27, tw = w * (1 - k * .22); c.beginPath(); c.moveTo(x - tw / 2, y0); c.lineTo(x + sw * (k + 1) / 3, y0 - h * .42); c.lineTo(x + tw / 2, y0); c.fill() } }
 
-    function drawOcean(c, sg, W) {
-      c.save(); moveBackground(c, .04, sg);
-      let g = c.createLinearGradient(0, 0, 0, 430); g.addColorStop(0, '#283b69'); g.addColorStop(.52, '#b86d78'); g.addColorStop(1, '#ffd18d'); c.fillStyle = g; c.fillRect(-300, 0, W + 600, 430);
-      g = c.createRadialGradient(W * .7, 295, 4, W * .7, 295, 230); g.addColorStop(0, 'rgba(255,230,167,.62)'); g.addColorStop(1, 'rgba(255,220,170,0)'); c.fillStyle = g; c.fillRect(-300, 0, W + 600, 520);
-      c.fillStyle = '#ffe2a6'; c.beginPath(); c.arc(W * .7, 300, 49, 0, Math.PI * 2); c.fill();
-      c.globalAlpha = .22; c.fillStyle = '#ffe6bc';
-      [[.23, 205, 58, 12], [.36, 245, 80, 10], [.84, 188, 70, 11], [.91, 230, 42, 8]].forEach(([u, y, w, h]) => { c.beginPath(); c.ellipse(W * u, y, w, h, 0, 0, Math.PI * 2); c.fill() });
-      c.globalAlpha = 1; c.restore();
+    function drawWindmill(c, sg, W) {
+      const sunX = W * .72, sunY = 288;
+      c.save(); moveBackground(c, .02, sg);
+      let g = c.createLinearGradient(0, 0, 0, 470); g.addColorStop(0, '#283b69'); g.addColorStop(.48, '#b86d78'); g.addColorStop(1, '#ffd18d');
+      c.fillStyle = g; c.fillRect(-300, 0, W + 600, 500);
+      g = c.createRadialGradient(sunX, sunY, 4, sunX, sunY, 250); g.addColorStop(0, 'rgba(255,230,167,.6)'); g.addColorStop(1, 'rgba(255,220,170,0)');
+      c.fillStyle = g; c.fillRect(-300, 0, W + 600, 540);
+      c.fillStyle = '#ffe2a6'; c.beginPath(); c.arc(sunX, sunY, 48, 0, Math.PI * 2); c.fill(); c.restore();
 
-      c.save(); moveBackground(c, .22, sg);
-      g = c.createLinearGradient(0, 355, 0, 665); g.addColorStop(0, '#43879b'); g.addColorStop(.24, '#176481'); g.addColorStop(1, '#073b58'); c.fillStyle = g; c.fillRect(-300, 355, W + 600, 320);
-      for (let i = 0; i < 11; i++) { const y = 376 + i * 23, amp = 2 + i * .38, phase = i * .83; c.beginPath(); for (let x = -300; x <= W + 300; x += 20) { const yy = y + Math.sin(x * .012 + T * .72 + phase) * amp; if (x == -300) c.moveTo(x, yy); else c.lineTo(x, yy) } c.strokeStyle = i % 3 == 0 ? 'rgba(255,226,181,.34)' : 'rgba(171,224,225,.2)'; c.lineWidth = i % 3 == 0 ? 2 : 1; c.stroke() }
-      for (let i = 0; i < 20; i++) { const y = 365 + i * 8, x = W * .7 + Math.sin(i * 1.7 + T * .45) * (8 + i * 2), width = 30 + Math.sin(i * 2.1 + T) * 17; c.globalAlpha = .16 + Math.sin(i + T) * .06; c.fillStyle = '#ffd994'; c.fillRect(x - width / 2, y, width, 2) }
-      c.globalAlpha = 1; c.restore();
-
-      c.save(); moveBackground(c, .55, sg);
-      const sand = c.createLinearGradient(0, 580, 0, 790); sand.addColorStop(0, '#e2b987'); sand.addColorStop(1, '#b8895d'); c.fillStyle = sand; c.beginPath(); c.moveTo(-300, 572); c.bezierCurveTo(W * .28, 550, W * .55, 656, W + 300, 610); c.lineTo(W + 300, 920); c.lineTo(-300, 920); c.closePath(); c.fill();
-      c.beginPath(); c.moveTo(-300, 572); c.bezierCurveTo(W * .28, 550, W * .55, 656, W + 300, 610); c.strokeStyle = 'rgba(255,243,210,.88)'; c.lineWidth = 7; c.stroke();
-      c.beginPath(); c.moveTo(-300, 582); c.bezierCurveTo(W * .28, 560, W * .55, 666, W + 300, 620); c.strokeStyle = 'rgba(255,255,255,.44)'; c.lineWidth = 2; c.stroke();
+      // Far hills and patchwork countryside
+      c.save(); moveBackground(c, .12, sg);
+      [[.35, 450, '#66765a'], [.57, 485, '#74804d'], [.78, 455, '#536849']].forEach(([u, y, col], i) => {
+        c.fillStyle = col; c.beginPath(); c.moveTo(-300, 520 + i * 12); c.quadraticCurveTo(W * u, y, W + 300, 520 + i * 8); c.lineTo(W + 300, 700); c.lineTo(-300, 700); c.closePath(); c.fill();
+      });
+      c.fillStyle = 'rgba(255,214,132,.22)';
+      for (let i = 0; i < 9; i++) { const x = i * W / 8 - 80; c.beginPath(); c.ellipse(x, 506 + Math.sin(i * 2) * 15, 85, 15, -.08, 0, Math.PI * 2); c.fill() }
+      // distant tree line
+      c.fillStyle = '#384d3b';
+      for (let i = 0; i < 28; i++) { const x = i * (W + 100) / 27 - 50, h = 30 + (i * 17 % 27); c.beginPath(); c.arc(x, 500 - h * .45, h * .42, 0, Math.PI * 2); c.fill(); c.fillRect(x - 3, 495 - h * .35, 6, h * .55) }
       c.restore();
+
+      // Rolling field behind the enclosure
+      c.save(); moveBackground(c, .3, sg);
+      g = c.createLinearGradient(0, 470, 0, 780); g.addColorStop(0, '#9b914e'); g.addColorStop(.5, '#817642'); g.addColorStop(1, '#665838');
+      c.fillStyle = g; c.beginPath(); c.moveTo(-300, 535); c.quadraticCurveTo(W * .36, 485, W + 300, 550); c.lineTo(W + 300, 920); c.lineTo(-300, 920); c.closePath(); c.fill();
+      // narrow sunlit field tracks
+      c.strokeStyle = 'rgba(241,198,111,.2)'; c.lineWidth = 18;
+      for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(W * (.12 + i * .22), 560); c.quadraticCurveTo(W * (.18 + i * .19), 690, W * (.08 + i * .24), 920); c.stroke() }
+      c.restore();
+
+      // Mill tower, roof, and animated four-sail rotor
+      c.save(); moveBackground(c, .42, sg);
+      const mx = W * .67, baseY = 675, hubY = 390;
+      c.fillStyle = 'rgba(30,33,28,.22)'; c.beginPath(); c.ellipse(mx + 24, baseY + 4, 92, 18, 0, 0, Math.PI * 2); c.fill();
+      g = c.createLinearGradient(mx - 36, 0, mx + 42, 0); g.addColorStop(0, '#d4c49b'); g.addColorStop(.45, '#f1e4c2'); g.addColorStop(1, '#9c8964');
+      c.fillStyle = g; c.beginPath(); c.moveTo(mx - 37, baseY); c.lineTo(mx - 23, hubY + 12); c.lineTo(mx + 23, hubY + 12); c.lineTo(mx + 43, baseY); c.closePath(); c.fill();
+      c.strokeStyle = '#76654d'; c.lineWidth = 4; c.stroke();
+      c.fillStyle = '#514337'; c.beginPath(); c.moveTo(mx - 31, hubY + 14); c.lineTo(mx, hubY - 12); c.lineTo(mx + 32, hubY + 14); c.closePath(); c.fill();
+      c.fillStyle = '#443a31'; c.beginPath(); c.ellipse(mx, hubY + 3, 9, 5, 0, 0, Math.PI * 2); c.fill();
+      c.save(); c.translate(mx, hubY + 3); c.rotate(T * .48);
+      for (let i = 0; i < 4; i++) {
+        c.rotate(Math.PI / 2); c.fillStyle = '#eee5cf'; c.strokeStyle = '#76654d'; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(-5, -9); c.lineTo(-10, -86); c.quadraticCurveTo(0, -94, 10, -86); c.lineTo(5, -9); c.closePath(); c.fill(); c.stroke();
+        c.strokeStyle = 'rgba(118,101,77,.55)'; c.lineWidth = 1; c.beginPath(); c.moveTo(-5, -30); c.lineTo(5, -30); c.moveTo(-7, -57); c.lineTo(7, -57); c.stroke();
+      }
+      c.fillStyle = '#5c4938'; c.beginPath(); c.arc(0, 0, 10, 0, Math.PI * 2); c.fill(); c.restore(); c.restore();
+
+      // An occasional small flock crossing the sunset
+      const birdPhase = T % 34;
+      if (birdPhase > 4 && birdPhase < 14) {
+        const p = (birdPhase - 4) / 10, bx = -60 + p * (W + 120), by = 165 + Math.sin(p * Math.PI * 2) * 20;
+        [0, 1, 2].forEach(i => drawGull(c, bx - i * 34, by + i * 17, .7 - i * .1, Math.sin(T * 7 + i) * .7, 1, .75));
+      }
+
+      // Two fence rows at different stereo depths enclose the mill field
+      const fence = (y, span, postGap, alpha) => {
+        c.save(); c.globalAlpha = alpha; c.strokeStyle = '#59442f'; c.lineWidth = 7;
+        [y, y + 35].forEach(railY => { c.beginPath(); c.moveTo(-100, railY); c.lineTo(W + 100, railY + 10); c.stroke() });
+        c.fillStyle = '#76583a';
+        for (let x = -40; x < W + 80; x += postGap) {
+          c.save(); c.translate(x, y - 12 + Math.sin(x * .01) * 5); c.fillRect(-5, 0, 10, 68); c.fillStyle = '#98744a'; c.fillRect(-7, -3, 14, 8); c.restore();
+        }
+        c.restore();
+      };
+      c.save(); moveBackground(c, .52, sg); fence(622, W, 120, .78); c.restore();
+
+      // Foreground wheat sways in the breeze, with heads catching the last light
+      c.save(); moveBackground(c, .88, sg);
+      g = c.createLinearGradient(0, 650, 0, 920); g.addColorStop(0, 'rgba(176,139,56,.15)'); g.addColorStop(1, '#6f542d'); c.fillStyle = g; c.fillRect(-300, 650, W + 600, 300);
+      const stems = Math.ceil(W / 22) + 18;
+      for (let i = 0; i < stems; i++) {
+        const x = i * 22 - 130, base = 920 + (i % 4) * 7, h = 115 + (i * 37 % 95), sway = Math.sin(T * 1.35 + i * .73) * (12 + (i % 3) * 3);
+        c.strokeStyle = i % 2 ? '#b5964b' : '#d0ae5b'; c.lineWidth = i % 3 == 0 ? 2.4 : 1.6;
+        c.beginPath(); c.moveTo(x, base); c.quadraticCurveTo(x + sway * .45, base - h * .55, x + sway, base - h); c.stroke();
+        c.save(); c.translate(x + sway, base - h); c.rotate(-.35 + sway * .008); c.fillStyle = '#e0bd66';
+        c.beginPath(); c.ellipse(0, 0, 4, 13, 0, 0, Math.PI * 2); c.fill();
+        for (let k = -2; k <= 2; k++) { c.beginPath(); c.ellipse(k * 3, k < 0 ? -k * 3 : k * 3, 2.5, 6, k * .12, 0, Math.PI * 2); c.fill() }
+        c.restore();
+      }
+      c.restore();
+      c.save(); moveBackground(c, .74, sg); fence(744, W, 170, .92); c.restore();
+      c.save(); moveBackground(c, .96, sg); c.fillStyle = 'rgba(58,43,25,.48)'; c.fillRect(-300, 900, W + 600, 35); c.restore();
     }
 
     // Snow scene: layered mountains, snow-laden pines, a snowman and snowfall spread across depths
@@ -578,7 +640,7 @@
           c.save(); moveBackground(c, f.d, sg); const x = OP.x + f.u * OP.w + Math.sin(T * .4 + f.p) * 30, y = OP.y + f.v * OP.h * .9 + Math.cos(T * .3 + f.p) * 20, a = .4 + .6 * Math.sin(T * 2 + f.p) ** 2;
           c.fillStyle = '#fff6a8'; c.globalAlpha = a * .25; c.beginPath(); c.arc(x, y, f.s * 4, 0, 7); c.fill(); c.globalAlpha = a; c.beginPath(); c.arc(x, y, f.s, 0, 7); c.fill(); c.restore()
         });
-      } else if (environment == 1) drawOcean(c, sg, W);
+      } else if (environment == 1) drawWindmill(c, sg, W);
       else if (environment == 2) drawBeach(c, sg, W);
       else drawSnow(c, sg, W, OP);
       c.restore();
