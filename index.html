@@ -60,7 +60,7 @@
 
     let mode = 0, environment = 0, wallpaperPic = null, SEP = 34, aSel = 0, A = 16 / 9, AUTO = 16 / 9, mx = 800, my = 450, activeSg = 0, win = null, hover = null, T = 0, UI = {}, UL = [], toastT = '', toastU = 0, video = null, dragControl = null, picIdx = 0, picPage = 0;
     let motionEnabled = false, motionListenerAdded = false, motionBaseBeta = null, motionBaseGamma = null;
-    let FS = 1; // frame/toolbar scale: keeps the brown frame the same on-screen size in portrait and landscape
+    let FS = 1, PX = 1; // PX converts CSS pixels to the canvas's 900-unit stage
     let motionX = 0, motionY = 0, motionTargetX = 0, motionTargetY = 0;
     const pics = [];
     function inferPicFmt(name, w, h) {
@@ -445,7 +445,8 @@
       }
     }
 
-    function compactLayout(W) { return W < 800 }
+    function phoneLayout() { return Math.min(innerWidth, innerHeight) < 600 }
+    function compactLayout(W) { return W < 800 || phoneLayout() }
     function visibleModeIndexes(W) { return compactLayout(W) ? PHONE_MODE_IDS : MODES.map((_, k) => k) }
 
     function addDisplayControls(P, R, compact) {
@@ -464,14 +465,18 @@
     function buildUI(W) {
       // Record depth layer `d` with each hit region so hit() applies the exact same uox(d, sg) shift used when rendering
       const u = [], P = (id, x, y, w, h, d = .5) => u.push({ id, x, y, w, h, d });
-      const compact = compactLayout(W), iconTop = compact ? 200 : 110;
-      const iconX = compact ? 50 : 95;
-      ICONS.forEach((_, i) => P('i' + i, iconX, iconTop + i * 120, 110, 105, .75));
-      P('trash', W - (compact ? 160 : 205), compact ? 610 : 640, 110, 105, .75);
+      const compact = compactLayout(W), phone = phoneLayout(), landscapePhone = phone && innerWidth > innerHeight;
+      const iconTop = compact ? 200 : 110, iconX = compact ? 50 : 95;
+      ICONS.forEach((_, i) => {
+        if (landscapePhone) P('i' + i, W * (i + .5) / ICONS.length - 52 * PX, 100 * PX, 104 * PX, 78 * PX, .75);
+        else P('i' + i, iconX, iconTop + i * 120, 110, 105, .75);
+      });
+      P('trash', landscapePhone ? W - 100 * PX : W - (compact ? 160 : 205), landscapePhone ? 250 * PX : compact ? 610 : 640, landscapePhone ? 90 * PX : 110, landscapePhone ? 76 * PX : 105, .75);
 
       const visibleModes = visibleModeIndexes(W);
-      const modeGap = compact ? 4 : 10, modeW = compact ? (W - 24 - modeGap * (visibleModes.length - 1)) / visibleModes.length : 130;
-      const x0 = compact ? 12 : W / 2 - 415;
+      const modeGap = compact ? 4 : 10;
+      const modeW = landscapePhone ? 110 * PX : compact ? (W - 24 - modeGap * (visibleModes.length - 1)) / visibleModes.length : 130;
+      const x0 = landscapePhone ? (W - visibleModes.length * modeW - (visibleModes.length - 1) * modeGap) / 2 : compact ? 12 : W / 2 - 415;
       visibleModes.forEach((k, i) => P('m' + k, x0 + i * (modeW + modeGap), 900 - 108 * FS, modeW, 88 * FS, .7));
 
       if (win) {
@@ -583,13 +588,16 @@
 
       // icons
       c.save(); c.translate(uox(.75, sg), 0); c.shadowColor = 'rgba(0,0,0,.7)'; c.shadowBlur = 8 * FS;
+      const phone = phoneLayout(), landscapePhone = phone && innerWidth > innerHeight;
       const ic = (r, e, l, hot) => {
         const center = r.x + r.w / 2;
         const bounds = { x: center - r.w * FS / 2, y: r.y, w: r.w * FS, h: r.h * FS };
         c.save(); c.shadowBlur = 0; if (hot) rr(c, bounds, 14 * FS, 'rgba(255,255,255,.22)', 'rgba(255,255,255,.4)'); c.restore();
-        emoji(c, e, center, r.y + 44, 68);
-        c.save(); c.shadowBlur = 0; c.font = `500 ${17 * FS}px system-ui,Segoe UI,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 4 * FS; c.strokeStyle = 'rgba(0,0,0,.55)'; c.strokeText(l, center, r.y + 90 * FS); c.restore();
-        tx(c, l, center, r.y + 90 * FS, 17 * FS, '#fff');
+        const iconSize = phone ? 42 * PX : 68, iconY = r.y + (phone ? (landscapePhone ? 28 : 31) * PX : 44);
+        const labelY = r.y + (phone ? (landscapePhone ? 59 : 64) * PX : 90 * FS), labelSize = phone ? 14 * PX : 17 * FS;
+        emoji(c, e, center, iconY, iconSize);
+        c.save(); c.shadowBlur = 0; c.font = `500 ${labelSize}px system-ui,Segoe UI,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = (phone ? 3 * PX : 4 * FS); c.strokeStyle = 'rgba(0,0,0,.55)'; c.strokeText(l, center, labelY); c.restore();
+        tx(c, l, center, labelY, labelSize, '#fff');
       };
       ICONS.forEach((o, i) => ic(UI['i' + i], o[0], o[1], hover == 'i' + i || win == o[2]));
       ic(UI.trash, '🗑️', 'Trash', hover == 'trash');
@@ -597,8 +605,9 @@
 
       // clock
       c.save(); c.translate(uox(.8, sg), 0); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 24 * FS; const d = new Date();
-      tx3D(c, d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), W / 2, 95 * FS, 150 * FS, 300, W - 32);
-      tx3D(c, d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }), W / 2, 158 * FS, 32 * FS, 400, W - 32);
+      const timeY = phone ? 46 * PX : 95 * FS, dateY = phone ? 78 * PX : 158 * FS;
+      tx3D(c, d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), W / 2, timeY, phone ? 50 * PX : 150 * FS, 300, W - 32);
+      tx3D(c, d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }), W / 2, dateY, phone ? 16 * PX : 32 * FS, 400, W - 32);
       c.restore();
 
       // toolbar
@@ -608,11 +617,12 @@
         const r = UI['m' + k], on = mode == k;
         rr(c, r, 14 * FS, on ? 'rgba(255,214,120,.28)' : hover == 'm' + k ? 'rgba(255,255,255,.25)' : 'rgba(0,0,0,.35)', on ? '#ffd678' : 'rgba(255,255,255,.3)');
         // contents are laid out for an 88-tall button and scaled with the frame
-        const small = compact && FS > .95;
+        const small = compact && !landscapePhone && FS > .95;
         c.save(); c.translate(r.x + r.w / 2, r.y); c.scale(FS, FS);
         c.save(); c.translate(0, 34); if (small) c.scale(.78, .78); modeIcon(c, k, 0, 0); c.restore();
         const label = compact ? PHONE_MODE_LABELS[i] : MODES[k];
-        tx(c, label, 0, 72, small ? 10 : 14, on ? '#ffd678' : '#fff', 'center', 500, compact ? r.w / FS - 4 : undefined);
+        const labelSize = landscapePhone ? 12 * PX : small ? 10 : 14;
+        tx(c, label, 0, 72, labelSize, on ? '#ffd678' : '#fff', 'center', 500, compact ? r.w / FS - 4 : undefined);
         c.restore();
       });
       c.restore();
@@ -858,6 +868,7 @@
       motionY += (motionTargetY - motionY) * .12;
       const tg = aSel ? RAT[aSel] : AUTO; A += (tg - A) * .12; if (Math.abs(tg - A) < .002) A = tg;
       const W = 900 * A, fv = V[0], kRef = Math.min(fv.w / fv.kx, fv.h / fv.ky) / 900;
+      PX = 1 / (fit(fv).k / DPR);
       FS = Math.min(1, kRef / fit(fv).k);
       if (mode == 0) activeSg = flatSg(W);
       else if (mode >= 3) activeSg = -1;
