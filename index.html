@@ -748,7 +748,8 @@
     function openVideoPlayer(url = VIDEO_URL) {
       if (!video) {
         video = document.createElement('video');
-        video.crossOrigin = 'anonymous';
+        // No crossOrigin: archive.org redirects to mirrors that send no CORS headers, which makes a CORS request fail.
+        // The main canvas is never read back, so drawing a non-CORS (tainting) video into it is fine.
         video.preload = 'auto';
         video.playsInline = true;
         video.volume = .8;
