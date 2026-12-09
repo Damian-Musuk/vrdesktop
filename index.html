@@ -999,8 +999,10 @@
         return angle;
       };
       const clamp = value => Math.max(-1, Math.min(1, value));
-      motionTargetX = -clamp(delta(e.gamma, motionBaseGamma) / 25) * 18;
-      motionTargetY = -clamp(delta(e.beta, motionBaseBeta) / 25) * 12;
+      const tiltX = -clamp(delta(e.gamma, motionBaseGamma) / 25), tiltY = -clamp(delta(e.beta, motionBaseBeta) / 25);
+      motionTargetX = tiltX * 18;
+      motionTargetY = tiltY * 12;
+      window.SpaceCockpit?.setPhoneTilt(tiltX, tiltY, true);
     }
 
     // Remember settings between visits
@@ -1014,6 +1016,7 @@
     }
     function startMotion() {
       motionBaseBeta = motionBaseGamma = null; motionEnabled = true; tiltPending = false;
+      window.SpaceCockpit?.setPhoneTilt(0, 0, true);
       if (!motionListenerAdded) { window.addEventListener('deviceorientation', onDeviceOrientation, { passive: true }); motionListenerAdded = true }
     }
     function restoreTilt() {
@@ -1041,6 +1044,7 @@
       if (motionEnabled) {
         motionEnabled = false; motionBaseBeta = motionBaseGamma = null;
         motionTargetX = motionTargetY = 0;
+        window.SpaceCockpit?.setPhoneTilt(0, 0, false);
         toast('Tilt parallax off'); saveSettings();
         return;
       }
@@ -1056,7 +1060,7 @@
           if (permission != 'granted') { toast('Motion permission was not granted.', 6000); return }
         }
         startMotion(); saveSettings();
-        toast('Tilt parallax on. Tilt the phone to move the background.', 5000);
+        toast('Tilt parallax on. In Space Cockpit, tilt to steer and change warp.', 5000);
       } catch (error) {
         const detail = error instanceof Error ? ` ${error.message}` : '';
         toast(`Could not enable phone tilt.${detail}`, 7000);

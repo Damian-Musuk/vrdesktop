@@ -18,13 +18,15 @@
   let extraShipsEarned = 0, bonusShipTimer = 0, hitTimer = 0, gameoverTime = 0;
   let player = { u: .5, v: .82, vx: 0, vy: 0, cruise: .2, thrust: 0 }, aim = { u: .5, v: .43 };
   let cockpitTilt = 0, cockpitTiltTarget = 0;
-  let held = new Set(), joystick = null, controlVector = { x: 0, y: 0 }, joystickPointer = null, fireAimPointer = null, firePointers = new Set(), fireKey = false, firing = false;
+  let held = new Set(), joystick = null, controlVector = { x: 0, y: 0 }, joystickPointer = null, fireAimPointer = null, rapidTapPointer = null, rapidTapOrigin = null, lastFireTap = 0, rapidFire = false, firePointers = new Set(), fireKey = false, firing = false;
+  let phoneTilt = { x: 0, y: 0, enabled: false };
   let spawnAsteroid = 0, spawnSaucer = 3, shotTimer = 0, empTimer = 0, fireFlash = 0, lastTime = 0, saveTimer = 0;
   let layout = null, saved = null, travelSpeed = .3;
   try { saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null') } catch { saved = null }
   if (!saved || saved.version !== 1) saved = null;
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const deadZone = v => Math.abs(v) < .08 ? 0 : Math.sign(v) * (Math.abs(v) - .08) / .92;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const visualNow = () => screen === 'gameover' ? gameoverTime * 1000 : performance.now();
   // z=0 is behind the frame; larger z approaches and passes the viewer.
@@ -43,13 +45,13 @@
       view = saved.view === 'cockpit' ? 'cockpit' : 'flight'; weapon = clamp(saved.weapon || 0, 0, WEAPONS.length - 1);
     } else { score = 0; lives = 3; wave = 1; weapon = 0; view = view === 'cockpit' ? 'cockpit' : 'flight' }
     weapon = 0;
-    extraShipsEarned = EXTRA_SHIP_SCORES.filter(points => score >= points).length; bonusShipTimer = 0; hitTimer = 0; gameoverTime = 0;
+    extraShipsEarned = EXTRA_SHIP_SCORES.filter(points => score >= points).length; bonusShipTimer = 0; hitTimer = 0; gameoverTime = 0; rapidFire = false; lastFireTap = 0;
     asteroids = []; saucers = []; shots = []; enemyShots = []; particles = [];
     player = { u: .5, v: .82, vx: 0, vy: 0, cruise: .2, thrust: 0 }; aim = { u: .5, v: .43 }; cockpitTilt = cockpitTiltTarget = 0; travelSpeed = 1;
     spawnAsteroid = .2; spawnSaucer = 2.8; shotTimer = 0; empTimer = 0; fireFlash = 0; saveTimer = 0;
     screen = 'play'; lastTime = 0;
   }
-  function clearControls() { held.clear(); joystick = null; controlVector = { x: 0, y: 0 }; joystickPointer = null; fireAimPointer = null; cockpitTiltTarget = 0; firePointers.clear(); fireKey = false; firing = false }
+  function clearControls() { held.clear(); joystick = null; controlVector = { x: 0, y: 0 }; joystickPointer = null; fireAimPointer = null; rapidTapPointer = null; rapidTapOrigin = null; cockpitTiltTarget = 0; firePointers.clear(); fireKey = false; firing = rapidFire }
   function enter() { active = true; screen = 'welcome'; clearControls() }
   function exit() { save(); active = false; clearControls() }
   function togglePause() {
@@ -256,11 +258,14 @@
     const pad = navigator.getGamepads?.()?.[0];
     let dx = (held.has('ArrowRight') || held.has('d') ? 1 : 0) - (held.has('ArrowLeft') || held.has('a') ? 1 : 0);
     let dy = (held.has('ArrowDown') || held.has('s') ? 1 : 0) - (held.has('ArrowUp') || held.has('w') ? 1 : 0);
-    firing = firePointers.size > 0 || fireKey;
-    if (pad) { if (Math.abs(pad.axes?.[0] || 0) > .18) dx = pad.axes[0]; if (Math.abs(pad.axes?.[1] || 0) > .18) dy = pad.axes[1]; firing ||= !!pad.buttons?.[0]?.pressed }
+    firing = firePointers.size > 0 || fireKey || rapidFire;
+    if (pad) firing ||= !!pad.buttons?.[0]?.pressed;
+    if (joystick) { dx = joystick.x; dy = joystick.y }
+    if (phoneTilt.enabled) { dx = deadZone(phoneTilt.x); dy = deadZone(phoneTilt.y) }
+    if (pad) { if (Math.abs(pad.axes?.[0] || 0) > .18) dx = pad.axes[0]; if (Math.abs(pad.axes?.[1] || 0) > .18) dy = pad.axes[1] }
     if (joystick) { dx = joystick.x; dy = joystick.y }
     controlVector = { x: dx, y: dy };
-    if (view === 'cockpit' && (joystickPointer !== null || held.has('a') || held.has('d') || held.has('ArrowLeft') || held.has('ArrowRight'))) {
+    if (view === 'cockpit' && (phoneTilt.enabled || joystickPointer !== null || held.has('a') || held.has('d') || held.has('ArrowLeft') || held.has('ArrowRight'))) {
       const bank = Math.abs(dx) < .08 ? 0 : Math.sign(dx) * (Math.abs(dx) - .08) / .92;
       cockpitTiltTarget = clamp(bank * .8, -.62, .62);
     }
@@ -415,8 +420,8 @@
     circle(c, s.x, s.y, s.r * .63, null, 'rgba(205,232,255,.3)', 2);
     const vector = joystick || controlVector, jx = vector.x * s.r * .48, jy = vector.y * s.r * .48;
     circle(c, s.x + jx, s.y + jy, s.r * .34, 'rgba(107,199,238,.78)', '#e1f7ff', 2);
-    circle(c, ctl.fire.x, ctl.fire.y, ctl.fire.r, firing || fireFlash > 0 ? 'rgba(255,99,86,.96)' : 'rgba(171,54,64,.72)', '#ffe2d6', 3);
-    text(c, 'FIRE', ctl.fire.x, ctl.fire.y, 13 * scale, '#fff', 'center', 800);
+    circle(c, ctl.fire.x, ctl.fire.y, ctl.fire.r, rapidFire ? '#8c38d6' : firing || fireFlash > 0 ? 'rgba(255,99,86,.96)' : 'rgba(171,54,64,.72)', rapidFire ? '#efccff' : '#ffe2d6', 3);
+    text(c, rapidFire ? 'RAPID' : 'FIRE', ctl.fire.x, ctl.fire.y, 13 * scale, '#fff', 'center', 800);
   }
   function drawWelcome(c, sg, B, scale, ctl) {
     const sweep = (Math.sin(performance.now() * .0013) + 1) / 2, compact = B.h < 560;
@@ -446,7 +451,7 @@
     button(c, cont, hasContinue() ? 'CONTINUE' : 'NO SAVED RUN', false, 16 * scale);
     if (hasContinue()) text(c, `Saved run · Wave ${saved.wave} · Score ${saved.score}`, B.x + B.w / 2, cont.y + cont.h + 20, 11 * scale, '#b9cce3');
     else {
-      text(c, 'Move: stick / WASD / arrows · Fire: hold', B.x + B.w / 2, cont.y + cont.h + 15, 10 * scale, '#b9cce3');
+      text(c, 'Move: stick / phone tilt / WASD · Double-tap FIRE = RAPID', B.x + B.w / 2, cont.y + cont.h + 15, 10 * scale, '#b9cce3');
       text(c, 'WASD / arrows move · Space fire · P pause · Esc exit', B.x + B.w / 2, cont.y + cont.h + 32, 10 * scale, '#b9cce3');
     }
   }
@@ -502,8 +507,16 @@
       const ctl = controls(OP, W);
       if (Math.hypot(x - ctl.stick.x, y - ctl.stick.y) <= ctl.stick.r * 1.35) { joystickPointer = pointerId; joystick = { x: 0, y: 0 }; return true }
       if (Math.hypot(x - ctl.fire.x, y - ctl.fire.y) <= ctl.fire.r * 1.4) {
-        startFirePointer(pointerId);
-        if (view === 'cockpit' && pointerType !== 'mouse') { fireAimPointer = pointerId; updateTouchAim(x, y, OP, W) }
+        const touchCockpit = view === 'cockpit' && pointerType !== 'mouse';
+        if (rapidFire) {
+          if (touchCockpit) { rapidTapPointer = pointerId; rapidTapOrigin = { x, y }; fireAimPointer = pointerId; updateTouchAim(x, y, OP, W) }
+          else { rapidFire = false; lastFireTap = 0; fireFlash = .14 }
+          return true;
+        }
+        const now = performance.now(), isDoubleTap = lastFireTap > 0 && now - lastFireTap < 380;
+        if (isDoubleTap) { rapidFire = true; firing = true; fireFlash = .14; lastFireTap = 0 }
+        else { startFirePointer(pointerId); lastFireTap = now }
+        if (touchCockpit) { fireAimPointer = pointerId; updateTouchAim(x, y, OP, W) }
         return true;
       }
       if (view === 'cockpit') {
@@ -517,6 +530,7 @@
     return true;
   }
   function pointerMove(x, y, pointerId = 0, pointerType = 'mouse') {
+    if (pointerId === rapidTapPointer && rapidTapOrigin && Math.hypot(x - rapidTapOrigin.x, y - rapidTapOrigin.y) > 10) { rapidTapPointer = null; rapidTapOrigin = null }
     if (active && screen === 'play' && view === 'cockpit' && pointerId === fireAimPointer && layout) updateTouchAim(x, y, layout.OP, layout.W);
     if (active && screen === 'play' && view === 'cockpit' && pointerType === 'mouse' && layout) {
       const { OP, W } = layout, ctl = controls(OP, W);
@@ -537,7 +551,8 @@
   function pointerUp(pointerId = 0) {
     if (pointerId === joystickPointer) { joystickPointer = null; joystick = null; if (view === 'cockpit') cockpitTiltTarget = 0 }
     if (pointerId === fireAimPointer) fireAimPointer = null;
-    firePointers.delete(pointerId); firing = firePointers.size > 0 || fireKey;
+    if (pointerId === rapidTapPointer) { rapidFire = false; lastFireTap = 0; rapidTapPointer = null; rapidTapOrigin = null }
+    firePointers.delete(pointerId); firing = firePointers.size > 0 || fireKey || rapidFire;
   }
   function keyDown(key) {
     if (!active) return false;
@@ -553,7 +568,13 @@
   function keyUp(key) {
     held.delete(key.length === 1 ? key.toLowerCase() : key);
     if (view === 'cockpit' && ['a', 'A', 'd', 'D', 'ArrowLeft', 'ArrowRight'].includes(key) && joystickPointer === null) cockpitTiltTarget = 0;
-    if (key === ' ') { fireKey = false; firing = firePointers.size > 0 }
+    if (key === ' ') { fireKey = false; firing = firePointers.size > 0 || rapidFire }
   }
-  window.SpaceCockpit = { isActive: () => active, enter, exit, update, draw, drawForeground, pointerDown, pointerMove, pointerUp, keyDown, keyUp, getScreen: () => screen };
+  function setPhoneTilt(x, y, enabled = true) {
+    phoneTilt.enabled = enabled;
+    if (!enabled) { phoneTilt.x = phoneTilt.y = 0; if (view === 'cockpit') cockpitTiltTarget = 0; return }
+    phoneTilt.x += (clamp(x, -1, 1) - phoneTilt.x) * .22;
+    phoneTilt.y += (clamp(y, -1, 1) - phoneTilt.y) * .22;
+  }
+  window.SpaceCockpit = { isActive: () => active, enter, exit, update, draw, drawForeground, pointerDown, pointerMove, pointerUp, keyDown, keyUp, setPhoneTilt, getScreen: () => screen };
 })();
