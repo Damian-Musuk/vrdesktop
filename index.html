@@ -387,13 +387,15 @@
 
       if (win) {
         const pcCompact = win == 'pc' && compact, pictureCompact = compact && (win == 'pictures' || win == 'viewer');
-        const responsiveCompact = pcCompact || pictureCompact, ww = responsiveCompact ? W - 32 : 760;
-        const wh = pcCompact ? 440 : pictureCompact ? 590 : 480, wx = (W - ww) / 2;
-        const wy = pcCompact ? 230 : pictureCompact ? 175 : 150, R = { x: wx, y: wy, w: ww, h: wh };
+        const listCompact = compact && (win == 'videos' || win == 'games' || win == 'player');
+        const responsiveCompact = pcCompact || pictureCompact || listCompact, ww = responsiveCompact ? W - 32 : 760;
+        const listH = win == 'videos' ? 90 + VIDS.length * 180 : win == 'games' ? 92 + GAMES.length * 92 : 62 + playerVideoH(ww) + 150;
+        const wh = pcCompact ? 440 : pictureCompact ? 590 : listCompact ? listH : 480, wx = (W - ww) / 2;
+        const wy = pcCompact ? 230 : pictureCompact ? 175 : listCompact ? 175 : 150, R = { x: wx, y: wy, w: ww, h: wh };
         P('win', R.x, R.y, R.w, R.h, .9);
         P('x', R.x + R.w - 50, R.y + 10, 40, 36, .9);
         if (win == 'pc') addDisplayControls(P, R, compact);
-        if (win == 'videos') VIDS.forEach((_, k) => P('r' + k, wx + 215, wy + 155 + k * 180, 330, 170, .9));
+        if (win == 'videos') VIDS.forEach((_, k) => listCompact ? P('r' + k, wx + 24, wy + 70 + k * 180, ww - 48, 170, .9) : P('r' + k, wx + 215, wy + 155 + k * 180, 330, 170, .9));
         if (win == 'pictures') {
           if (pictureCompact) {
             P('openpic', R.x + R.w - 138, R.y + 10, 78, 36, .9);
@@ -435,8 +437,14 @@
             P('makewall', wx + 566, wy + 420, 170, 38, .9);
           }
         }
-        if (win == 'games') GAMES.forEach((_, k) => P('r' + k, wx + 30, wy + 80 + k * 92, 700, 80, .9));
-        if (win == 'player') {
+        if (win == 'games') GAMES.forEach((_, k) => listCompact ? P('r' + k, wx + 16, wy + 70 + k * 92, ww - 32, 80, .9) : P('r' + k, wx + 30, wy + 80 + k * 92, 700, 80, .9));
+        if (win == 'player' && listCompact) {
+          const left = wx + 24, contentW = ww - 48, y0 = wy + 62 + playerVideoH(ww) + 14, y1 = y0 + 60;
+          P('play', left, y0, 54, 42, .9);
+          P('seek', left + 68, y0 + 13, contentW - 68, 16, .9);
+          P('volume', left + 36, y1 + 13, contentW - 36 - (document.fullscreenElement ? 0 : 106), 16, .9);
+          if (!document.fullscreenElement) P('fullscreen', left + contentW - 90, y1, 90, 42, .9);
+        } else if (win == 'player') {
           P('play', wx + 22, wy + 400, 54, 42, .9);
           P('seek', wx + 90, wy + 413, 400, 16, .9);
           P('volume', wx + 520, wy + 413, 110, 16, .9);
@@ -552,7 +560,7 @@
           gg.addColorStop(0, v[2]); gg.addColorStop(1, '#0c1a22');
           rr(c, r, 12, gg, hover == 'r' + k ? '#ffd678' : 'rgba(255,255,255,.25)');
           tx(c, v[3], r.x + r.w / 2, r.y + 62, 60, '#fff');
-          tx(c, v[0], r.x + r.w / 2, r.y + 130, 20, '#fff');
+          tx(c, v[0], r.x + r.w / 2, r.y + 130, 20, '#fff', 'center', 500, r.w - 24);
         });
 
         if (win == 'pictures') {
@@ -598,12 +606,12 @@
         if (win == 'games') GAMES.forEach((v, k) => {
           const r = UI['r' + k];
           rr(c, r, 12, hover == 'r' + k ? 'rgba(255,255,255,.2)' : 'rgba(255,255,255,.09)', 'rgba(255,255,255,.2)');
-          tx(c, v[0], r.x + 24, r.y + 28, 22, '#fff', 'left', 600);
-          tx(c, v[1], r.x + 24, r.y + 58, 15, '#b9cbd4', 'left');
+          tx(c, v[0], r.x + (compact ? 16 : 24), r.y + 28, compact ? 18 : 22, '#fff', 'left', 600, r.w - 32);
+          tx(c, v[1], r.x + (compact ? 16 : 24), r.y + 58, compact ? 13 : 15, '#b9cbd4', 'left', 500, r.w - 32);
         });
 
         if (win == 'player') {
-          const vp = projectedVideo ? playerProjectionBounds(R) : { x: R.x + 24, y: R.y + 62, w: R.w - 48, h: 318 };
+          const vp = projectedVideo ? playerProjectionBounds(R) : { x: R.x + 24, y: R.y + 62, w: R.w - 48, h: playerVideoH(R.w) };
           drawPlayerVideo(c, vp, sg);
           btn(c, 'play', video && !video.paused ? '❚❚' : '▶', video && !video.paused);
           const sr = UI.seek, progress = video && Number.isFinite(video.duration) && video.duration > 0 ? video.currentTime / video.duration : 0;
@@ -677,8 +685,9 @@
 
     function playerProjectionBounds(R) {
       // Fit inside the player window viewport while matching the per-eye aspect ratio
-      return { x: R.x + 24, y: R.y + 62, w: R.w - 48, h: 318 };
+      return { x: R.x + 24, y: R.y + 62, w: R.w - 48, h: playerVideoH(R.w) };
     }
+    function playerVideoH(ww) { return ww < 700 ? Math.round((ww - 48) * .75) : 318 }
 
     function drawPlayerVideo(c, vp, sg) {
       const splitEyes = mode == 1 || mode == 2 || mode == 3 || mode == 4;
@@ -887,6 +896,7 @@
     cv.addEventListener('pointerdown', e => {
       place(e); buildUI(900 * A); const id = hit(activeSg);
       if (id == 'seek' || id == 'volume') { dragControl = id; updatePlayerControl(id) }
+      else if (!id && win) act('x');
       else act(id);
     });
     addEventListener('keydown', e => {
