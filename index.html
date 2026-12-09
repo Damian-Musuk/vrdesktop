@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <title>VR Desktop</title>
   <meta name="claude:search"
-    content="A 3D desktop wallpaper web app: a procedural forest seen through a window frame with desktop icons, a clock and a display panel. Switch between flat, side-by-side and top/bottom SBS for Virtual Desktop, red/cyan anaglyph and an Inficolor-style mode. Similar to a 3D screensaver or VR desktop.">
+    content="A 3D desktop wallpaper web app: a procedural forest seen through a window frame with desktop icons, a clock and display settings in the My Computer window. Switch between flat, side-by-side and top/bottom SBS for Virtual Desktop, red/cyan anaglyph and an Inficolor-style mode. Similar to a 3D screensaver or VR desktop.">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <style>
     html,
@@ -36,6 +36,7 @@
 
     const RAT = [0, 16 / 9, 21 / 9, 32 / 9], RN = ['Auto', '16:9', '21:9', '32:9'];
     const MODES = ['Flat', 'SBS Top/Bottom', 'SBS Left/Right', '3D Red/Cyan', 'Inficolor', 'VR'];
+    const PHONE_MODE_IDS = [0, 3, 4, 5], PHONE_MODE_LABELS = ['Flat', 'Red/Cyan', 'Inficolor', 'VR'];
     const ENVIRONMENTS = ['Forrest', 'Ocean', 'Beach'];
     const ICONS = [['🖥️', 'My Computer', 'pc'], ['🎥', 'Videos', 'videos'], ['🖼️', 'Pictures', 'pictures'], ['🕹️', 'Games', 'games']];
     const yt = q => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q);
@@ -58,6 +59,8 @@
     ];
 
     let mode = 0, environment = 0, wallpaperPic = null, SEP = 34, aSel = 0, A = 16 / 9, AUTO = 16 / 9, mx = 800, my = 450, activeSg = 0, win = null, hover = null, T = 0, UI = {}, UL = [], toastT = '', toastU = 0, video = null, dragControl = null, picIdx = 0, picPage = 0;
+    let motionEnabled = false, motionListenerAdded = false, motionBaseBeta = null, motionBaseGamma = null;
+    let motionX = 0, motionY = 0, motionTargetX = 0, motionTargetY = 0;
     const pics = [];
     function inferPicFmt(name, w, h) {
       if (/tb|top.?bottom|over.?under/i.test(name)) return 'tb';
@@ -103,14 +106,30 @@
     const LAY = [.04, .16, .28, .4, .55].map((d, i) => ({ d, trees: Array.from({ length: [14, 18, 22, 18, 12][i] }, () => ({ u: rnd(), h: 140 + rnd() * 160 + i * 50, w: 60 + rnd() * 50 + i * 14, p: rnd() * 6 })) }));
     const FLY = Array.from({ length: 60 }, () => ({ u: rnd(), v: rnd(), d: .3 + rnd() * .7, p: rnd() * 9, s: 1 + rnd() * 2.5 }));
     const ox = (d, s) => s * (.5 - d) * SEP;
+    const backgroundX = (d, s) => ox(d, s) + motionX * (.5 - d);
+    const backgroundY = d => motionY * (.5 - d);
+    const moveBackground = (c, d, s) => c.translate(backgroundX(d, s), backgroundY(d));
 
     function tx(c, s, x, y, sz, col, al = 'center', wt = 500, mw) { c.font = `${wt} ${sz}px system-ui,Segoe UI,sans-serif`; c.textAlign = al; c.textBaseline = 'middle'; c.fillStyle = col; if (mw) c.fillText(s, x, y, mw); else c.fillText(s, x, y) }
+    function visualCenterOffset(c, s, sz) {
+      c.save(); c.font = `500 ${sz}px system-ui,Segoe UI,sans-serif`; c.textAlign = 'center';
+      const m = c.measureText(s); c.restore();
+      return Number.isFinite(m.actualBoundingBoxLeft) && Number.isFinite(m.actualBoundingBoxRight)
+        ? (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2 : 0;
+    }
+    function tx3D(c, s, x, y, sz, wt, mw) {
+      c.save();
+      for (let depth = 5; depth > 0; depth--) tx(c, s, x + depth, y + depth, sz, 'rgba(8,18,24,.75)', 'center', wt, mw);
+      c.shadowColor = 'rgba(0,0,0,.75)'; c.shadowBlur = 12; c.shadowOffsetY = 4;
+      tx(c, s, x, y, sz, '#fff', 'center', wt, mw);
+      c.restore();
+    }
     function rr(c, r, rad, fill, stroke) { c.beginPath(); c.roundRect(r.x, r.y, r.w, r.h, rad); if (fill) { c.fillStyle = fill; c.fill() } if (stroke) { c.strokeStyle = stroke; c.lineWidth = 2; c.stroke() } }
     function btn(c, id, label, on) { const r = UI[id]; if (!r) return; rr(c, r, 10, on ? 'rgba(255,214,120,.92)' : hover === id ? 'rgba(255,255,255,.38)' : 'rgba(255,255,255,.16)', 'rgba(255,255,255,.35)'); tx(c, label, r.x + r.w / 2, r.y + r.h / 2, 15, on ? '#2a1a08' : '#fff') }
     function pine(c, x, by, w, h, sw) { c.fillRect(x - w * .05, by - h * .14, w * .1, h * .14); for (let k = 0; k < 3; k++) { const y0 = by - h * .1 - k * h * .27, tw = w * (1 - k * .22); c.beginPath(); c.moveTo(x - tw / 2, y0); c.lineTo(x + sw * (k + 1) / 3, y0 - h * .42); c.lineTo(x + tw / 2, y0); c.fill() } }
 
     function drawOcean(c, sg, W) {
-      c.save(); c.translate(ox(.04, sg), 0);
+      c.save(); moveBackground(c, .04, sg);
       let g = c.createLinearGradient(0, 0, 0, 430); g.addColorStop(0, '#283b69'); g.addColorStop(.52, '#b86d78'); g.addColorStop(1, '#ffd18d'); c.fillStyle = g; c.fillRect(-300, 0, W + 600, 430);
       g = c.createRadialGradient(W * .7, 295, 4, W * .7, 295, 230); g.addColorStop(0, 'rgba(255,230,167,.62)'); g.addColorStop(1, 'rgba(255,220,170,0)'); c.fillStyle = g; c.fillRect(-300, 0, W + 600, 520);
       c.fillStyle = '#ffe2a6'; c.beginPath(); c.arc(W * .7, 300, 49, 0, Math.PI * 2); c.fill();
@@ -118,13 +137,13 @@
       [[.23, 205, 58, 12], [.36, 245, 80, 10], [.84, 188, 70, 11], [.91, 230, 42, 8]].forEach(([u, y, w, h]) => { c.beginPath(); c.ellipse(W * u, y, w, h, 0, 0, Math.PI * 2); c.fill() });
       c.globalAlpha = 1; c.restore();
 
-      c.save(); c.translate(ox(.22, sg), 0);
+      c.save(); moveBackground(c, .22, sg);
       g = c.createLinearGradient(0, 355, 0, 665); g.addColorStop(0, '#43879b'); g.addColorStop(.24, '#176481'); g.addColorStop(1, '#073b58'); c.fillStyle = g; c.fillRect(-300, 355, W + 600, 320);
       for (let i = 0; i < 11; i++) { const y = 376 + i * 23, amp = 2 + i * .38, phase = i * .83; c.beginPath(); for (let x = -300; x <= W + 300; x += 20) { const yy = y + Math.sin(x * .012 + T * .72 + phase) * amp; if (x == -300) c.moveTo(x, yy); else c.lineTo(x, yy) } c.strokeStyle = i % 3 == 0 ? 'rgba(255,226,181,.34)' : 'rgba(171,224,225,.2)'; c.lineWidth = i % 3 == 0 ? 2 : 1; c.stroke() }
       for (let i = 0; i < 20; i++) { const y = 365 + i * 8, x = W * .7 + Math.sin(i * 1.7 + T * .45) * (8 + i * 2), width = 30 + Math.sin(i * 2.1 + T) * 17; c.globalAlpha = .16 + Math.sin(i + T) * .06; c.fillStyle = '#ffd994'; c.fillRect(x - width / 2, y, width, 2) }
       c.globalAlpha = 1; c.restore();
 
-      c.save(); c.translate(ox(.55, sg), 0);
+      c.save(); moveBackground(c, .55, sg);
       const sand = c.createLinearGradient(0, 580, 0, 790); sand.addColorStop(0, '#e2b987'); sand.addColorStop(1, '#b8895d'); c.fillStyle = sand; c.beginPath(); c.moveTo(-300, 572); c.bezierCurveTo(W * .28, 550, W * .55, 656, W + 300, 610); c.lineTo(W + 300, 820); c.lineTo(-300, 820); c.closePath(); c.fill();
       c.beginPath(); c.moveTo(-300, 572); c.bezierCurveTo(W * .28, 550, W * .55, 656, W + 300, 610); c.strokeStyle = 'rgba(255,243,210,.88)'; c.lineWidth = 7; c.stroke();
       c.beginPath(); c.moveTo(-300, 582); c.bezierCurveTo(W * .28, 560, W * .55, 666, W + 300, 620); c.strokeStyle = 'rgba(255,255,255,.44)'; c.lineWidth = 2; c.stroke();
@@ -156,7 +175,7 @@
       const shoreY = x => 552 + Math.sin((x / W) * Math.PI * 1.15 - .3) * 24 + Math.sin(x * .007) * 6;
 
       // Sky & sun (deep background)
-      c.save(); c.translate(ox(.02, sg), 0);
+      c.save(); moveBackground(c, .02, sg);
       let g = c.createLinearGradient(0, 0, 0, 360);
       g.addColorStop(0, '#2c7ec4'); g.addColorStop(.58, '#72c2e8'); g.addColorStop(1, '#f8e6c7');
       c.fillStyle = g; c.fillRect(-300, 0, W + 600, 365);
@@ -168,7 +187,7 @@
       c.restore();
 
       // Distant coastal headland
-      c.save(); c.translate(ox(.08, sg), 0);
+      c.save(); moveBackground(c, .08, sg);
       c.fillStyle = 'rgba(84,128,156,.36)';
       c.beginPath(); c.moveTo(-300, 342); c.quadraticCurveTo(W * .04, 314, W * .24, 342); c.lineTo(-300, 342); c.fill();
       c.restore();
@@ -176,7 +195,7 @@
       // Drifting sunlit clouds on seamless loop
       const clouds = [[.08, 125, 110, 26, .06], [.31, 165, 86, 20, .11], [.54, 112, 130, 28, .06], [.78, 148, 92, 22, .11], [.93, 182, 74, 18, .06]];
       clouds.forEach(([u, cy, cw, ch, d]) => {
-        c.save(); c.translate(ox(d, sg), 0);
+        c.save(); moveBackground(c, d, sg);
         const cxp = ((u + p) % 1) * (W + 600) - 300;
         c.fillStyle = 'rgba(255,252,245,.74)';
         [[0, 0, cw * .52, ch], [-cw * .34, ch * .24, cw * .34, ch * .72], [cw * .34, ch * .22, cw * .36, ch * .74], [cw * .08, -ch * .34, cw * .3, ch * .7]].forEach(([dx, dy, rx, ry]) => {
@@ -186,7 +205,7 @@
       });
 
       // Ocean base & sun sparkles
-      c.save(); c.translate(ox(.18, sg), 0);
+      c.save(); moveBackground(c, .18, sg);
       g = c.createLinearGradient(0, 336, 0, 610);
       g.addColorStop(0, '#0a6184'); g.addColorStop(.38, '#1389a6'); g.addColorStop(.78, '#38c0c8'); g.addColorStop(1, '#79dfd5');
       c.fillStyle = g; c.fillRect(-300, 336, W + 600, 280);
@@ -203,7 +222,7 @@
         const u = (i / 6 + p * 8) % 1;
         const wy = 342 + Math.pow(u, 1.42) * 192;
         const alpha = Math.sin(u * Math.PI);
-        c.save(); c.translate(ox(.18 + u * .15, sg), 0);
+        c.save(); moveBackground(c, .18 + u * .15, sg);
         c.beginPath();
         for (let x = -300; x <= W + 300; x += 26) {
           const yy = wy + Math.sin(x * .009 + i * 1.7 + p * TAU * 8) * (1.4 + u * 3.2);
@@ -215,7 +234,7 @@
       }
 
       // Sandy beach & wet-sand sheen
-      c.save(); c.translate(ox(.5, sg), 0);
+      c.save(); moveBackground(c, .5, sg);
       const sand = c.createLinearGradient(0, 520, 0, 810);
       sand.addColorStop(0, '#efd09c'); sand.addColorStop(.45, '#daae73'); sand.addColorStop(1, '#ba8850');
       c.fillStyle = sand;
@@ -240,7 +259,7 @@
         const surge = wp < .42 ? Math.sin((wp / .42) * Math.PI * .5) : Math.cos(((wp - .42) / .58) * Math.PI * .5);
         const adv = -10 + surge * 62;
         const edgeY = x => shoreY(x) + adv + Math.sin(x * .016 + w * 2.5 + wp * TAU) * 5 + Math.sin(x * .039 - wp * TAU * 2) * 2.5;
-        c.save(); c.translate(ox(.42 + w * .04, sg), 0);
+        c.save(); moveBackground(c, .42 + w * .04, sg);
         c.beginPath();
         for (let x = -300; x <= W + 300; x += 24) {
           const y = shoreY(x) - 65;
@@ -270,7 +289,7 @@
       }
 
       // Foreground shells & coastal sea grass
-      c.save(); c.translate(ox(.62, sg), 0);
+      c.save(); moveBackground(c, .62, sg);
       [[W * .76, 686, 1], [W * .81, 710, -1], [W * .22, 694, 1]].forEach(([sx, sy, rot]) => {
         c.save(); c.translate(sx, sy); c.rotate(rot * .3);
         c.fillStyle = '#f6dfbe'; c.beginPath(); c.ellipse(0, 0, 8, 5, 0, 0, TAU); c.fill();
@@ -278,7 +297,7 @@
       });
       c.restore();
 
-      c.save(); c.translate(ox(.68, sg), 0);
+      c.save(); moveBackground(c, .68, sg);
       [[155, 775, 5], [185, 780, 4], [W - 150, 778, 5]].forEach(([gx, gy, count], idx) => {
         for (let b = 0; b < count; b++) {
           const sway = Math.sin(p * TAU * 12 + idx + b * .7) * 8;
@@ -290,7 +309,7 @@
       c.restore();
 
       // Framing palm fronds in upper-left foreground
-      c.save(); c.translate(ox(.76, sg), 0);
+      c.save(); moveBackground(c, .76, sg);
       for (let f = 0; f < 5; f++) {
         const ang = -.15 + f * .26 + Math.sin(p * TAU * 8 + f * .7) * .03;
         c.save(); c.translate(65, 118); c.rotate(ang);
@@ -312,7 +331,7 @@
         const glide = 1 - .74 * Math.exp(-Math.pow((u - .52) / .14, 2));
         const flap = Math.sin(u * TAU * 6) * glide + (1 - glide) * .22;
         const alpha = Math.min(1, u * 8) * Math.min(1, (1 - u) * 8);
-        c.save(); c.translate(ox(.58, sg), 0);
+        c.save(); moveBackground(c, .58, sg);
         drawGull(c, gx, gy, 1.05, flap, 1, alpha);
         c.restore();
       }
@@ -322,50 +341,89 @@
         const glide = 1 - .7 * Math.exp(-Math.pow((u - .48) / .15, 2));
         const flap = Math.sin(u * TAU * 5.5) * glide + (1 - glide) * .18;
         const alpha = Math.min(1, u * 8) * Math.min(1, (1 - u) * 8) * .82;
-        c.save(); c.translate(ox(.26, sg), 0);
+        c.save(); moveBackground(c, .26, sg);
         drawGull(c, gx, gy, .58, flap, -1, alpha);
         c.restore();
       }
     }
 
+    function compactLayout(W) { return W < 800 }
+    function visibleModeIndexes(W) { return compactLayout(W) ? PHONE_MODE_IDS : MODES.map((_, k) => k) }
+
+    function addDisplayControls(P, R, compact) {
+      const left = R.x + 24, contentW = R.w - 48, gap = 8;
+      const aspectW = Math.min(120, (contentW - gap * 3) / 4);
+      RAT.forEach((_, k) => P('a' + k, left + k * (aspectW + gap), R.y + 194, aspectW, 36, .9));
+      P('fs', left, R.y + 244, 150, 36, .9);
+      const depthX = left + contentW - 152;
+      P('dm', depthX + 88, R.y + 244, 28, 36, .9);
+      P('dp', depthX + 124, R.y + 244, 28, 36, .9);
+      const envW = Math.min(180, (contentW - gap * 2) / 3);
+      ENVIRONMENTS.forEach((_, k) => P('e' + k, left + k * (envW + gap), R.y + 328, envW, 36, .9));
+      if (compact) P('motion', left, R.y + 382, contentW, 36, .9);
+    }
+
     function buildUI(W) {
       // Record depth layer `d` with each hit region so hit() applies the exact same ox(d, sg) shift used when rendering
       const u = [], P = (id, x, y, w, h, d = .5) => u.push({ id, x, y, w, h, d });
-      ICONS.forEach((_, i) => P('i' + i, 95, 110 + i * 120, 110, 105, .75));
-      P('trash', W - 205, 640, 110, 105, .75);
+      const compact = compactLayout(W), iconTop = compact ? 200 : 110;
+      ICONS.forEach((_, i) => P('i' + i, 95, iconTop + i * 120, 110, 105, .75));
+      P('trash', W - 205, compact ? 610 : 640, 110, 105, .75);
 
-      const px = W - 390;
-      RAT.forEach((_, k) => P('a' + k, px + 17 + k * 68, 196, 62, 34, .9));
-      P('fs', px + 17, 246, 140, 34, .9);
-      P('dm', px + 167, 246, 46, 34, .9);
-      P('dp', px + 223, 246, 46, 34, .9);
-      ENVIRONMENTS.forEach((_, k) => P('e' + k, px + 17 + k * 91, 316, 84, 34, .9));
-
-      const x0 = W / 2 - 415;
-      MODES.forEach((_, k) => P('m' + k, x0 + k * 140, 792, 130, 88, .7));
+      const visibleModes = visibleModeIndexes(W);
+      const modeGap = compact ? 4 : 10, modeW = compact ? (W - 24 - modeGap * (visibleModes.length - 1)) / visibleModes.length : 130;
+      const x0 = compact ? 12 : W / 2 - 415;
+      visibleModes.forEach((k, i) => P('m' + k, x0 + i * (modeW + modeGap), 792, modeW, 88, .7));
 
       if (win) {
-        const wx = W / 2 - 380, wy = 150;
-        P('win', wx, wy, 760, 480, .9);
-        P('x', wx + 710, wy + 10, 40, 36, .9);
+        const pcCompact = win == 'pc' && compact, pictureCompact = compact && (win == 'pictures' || win == 'viewer');
+        const responsiveCompact = pcCompact || pictureCompact, ww = responsiveCompact ? W - 32 : 760;
+        const wh = pcCompact ? 440 : pictureCompact ? 590 : 480, wx = (W - ww) / 2;
+        const wy = pcCompact ? 230 : pictureCompact ? 175 : 150, R = { x: wx, y: wy, w: ww, h: wh };
+        P('win', R.x, R.y, R.w, R.h, .9);
+        P('x', R.x + R.w - 50, R.y + 10, 40, 36, .9);
+        if (win == 'pc') addDisplayControls(P, R, compact);
         if (win == 'videos') VIDS.forEach((_, k) => P('r' + k, wx + 215, wy + 155 + k * 180, 330, 170, .9));
         if (win == 'pictures') {
-          P('openpic', wx + 535, wy + 10, 165, 36, .9);
-          const start = picPage * 6;
-          for (let k = 0; k < 6 && start + k < pics.length; k++)P('r' + k, wx + 30 + (k % 3) * 242, wy + 72 + Math.floor(k / 3) * 184, 216, 166, .9);
+          if (pictureCompact) {
+            P('openpic', R.x + R.w - 138, R.y + 10, 78, 36, .9);
+            const tileW = (R.w - 56) / 2, tileH = 132, start = picPage * 6;
+            for (let k = 0; k < 6 && start + k < pics.length; k++)
+              P('r' + k, R.x + 24 + (k % 2) * (tileW + 8), R.y + 70 + Math.floor(k / 2) * 142, tileW, tileH, .9);
+          } else {
+            P('openpic', wx + 535, wy + 10, 165, 36, .9);
+            const start = picPage * 6;
+            for (let k = 0; k < 6 && start + k < pics.length; k++) P('r' + k, wx + 30 + (k % 3) * 242, wy + 72 + Math.floor(k / 3) * 184, 216, 166, .9);
+          }
           if (pics.length > 6) {
-            P('picprevp', wx + 30, wy + 434, 86, 32, .9);
-            P('picnextp', wx + 644, wy + 434, 86, 32, .9);
+            if (pictureCompact) {
+              P('picprevp', R.x + 24, R.y + R.h - 56, 86, 36, .9);
+              P('picnextp', R.x + R.w - 110, R.y + R.h - 56, 86, 36, .9);
+            } else {
+              P('picprevp', wx + 30, wy + 434, 86, 32, .9);
+              P('picnextp', wx + 644, wy + 434, 86, 32, .9);
+            }
           }
         }
         if (win == 'viewer') {
-          P('backpics', wx + 534, wy + 10, 80, 36, .9);
-          P('openpic', wx + 622, wy + 10, 80, 36, .9);
-          P('picprev', wx + 24, wy + 420, 86, 38, .9);
-          P('picnext', wx + 118, wy + 420, 86, 38, .9);
-          P('picfmt', wx + 290, wy + 420, 148, 38, .9);
-          P('picswap', wx + 448, wy + 420, 108, 38, .9);
-          P('makewall', wx + 566, wy + 420, 170, 38, .9);
+          if (pictureCompact) {
+            const left = R.x + 24, contentW = R.w - 48;
+            P('backpics', R.x + R.w - 174, R.y + 10, 54, 36, .9);
+            P('openpic', R.x + R.w - 112, R.y + 10, 54, 36, .9);
+            P('picprev', left, R.y + 500, 60, 36, .9);
+            P('picnext', left + 72, R.y + 500, 60, 36, .9);
+            P('picfmt', left + 144, R.y + 500, contentW - 144, 36, .9);
+            P('picswap', left, R.y + 548, 110, 36, .9);
+            P('makewall', left + 120, R.y + 548, contentW - 120, 36, .9);
+          } else {
+            P('backpics', wx + 534, wy + 10, 80, 36, .9);
+            P('openpic', wx + 622, wy + 10, 80, 36, .9);
+            P('picprev', wx + 24, wy + 420, 86, 38, .9);
+            P('picnext', wx + 118, wy + 420, 86, 38, .9);
+            P('picfmt', wx + 290, wy + 420, 148, 38, .9);
+            P('picswap', wx + 448, wy + 420, 108, 38, .9);
+            P('makewall', wx + 566, wy + 420, 170, 38, .9);
+          }
         }
         if (win == 'games') GAMES.forEach((_, k) => P('r' + k, wx + 30, wy + 80 + k * 92, 700, 80, .9));
         if (win == 'player') {
@@ -393,18 +451,18 @@
       c.save(); c.beginPath(); c.rect(OP.x, OP.y, OP.w, OP.h); c.clip();
       if (wallpaperPic) drawPicWallpaper(c, wallpaperPic, OP, sg, W);
       else if (environment == 0) {
-        c.save(); c.translate(ox(0, sg), 0); let g = c.createLinearGradient(0, 0, 0, 700); g.addColorStop(0, '#8fc7e6'); g.addColorStop(1, '#f6f0cf'); c.fillStyle = g; c.fillRect(-300, 0, W + 600, H);
+        c.save(); moveBackground(c, 0, sg); let g = c.createLinearGradient(0, 0, 0, 700); g.addColorStop(0, '#8fc7e6'); g.addColorStop(1, '#f6f0cf'); c.fillStyle = g; c.fillRect(-300, 0, W + 600, H);
         g = c.createRadialGradient(W * .72, 260, 10, W * .72, 260, 380); g.addColorStop(0, 'rgba(255,250,220,.95)'); g.addColorStop(1, 'rgba(255,250,220,0)'); c.fillStyle = g; c.fillRect(-300, 0, W + 600, H); c.restore();
         LAY.forEach((L, i) => {
-          const f = .85 - i * .2, by = 560 + i * 55; c.save(); c.translate(ox(L.d, sg), 0);
+          const f = .85 - i * .2, by = 560 + i * 55; c.save(); moveBackground(c, L.d, sg);
           c.fillStyle = `rgb(${190 * f + 14 * (1 - f) | 0},${215 * f + 60 * (1 - f) | 0},${215 * f + 38 * (1 - f) | 0})`; c.fillRect(-300, by, W + 600, H);
           L.trees.forEach(r => pine(c, -150 + r.u * (W + 300), by, r.w, r.h, Math.sin(T * .8 + r.p) * 1.5 * (i + 1)));
           if (i < 4) { c.fillStyle = 'rgba(228,240,235,.14)'; c.fillRect(-300, by - 120, W + 600, H) } c.restore()
         });
-        c.save(); c.translate(ox(.6, sg), 0); c.fillStyle = '#0f3320'; c.fillRect(-300, 720, W + 600, 200); c.restore();
-        c.save(); c.translate(ox(.8, sg), 0); c.fillStyle = '#0a2416'; pine(c, OP.x + 20, 810, 330, 720, Math.sin(T * .6) * 4); pine(c, W - OP.x - 10, 810, 290, 640, Math.sin(T * .6 + 2) * 4); c.restore();
+        c.save(); moveBackground(c, .6, sg); c.fillStyle = '#0f3320'; c.fillRect(-300, 720, W + 600, 200); c.restore();
+        c.save(); moveBackground(c, .8, sg); c.fillStyle = '#0a2416'; pine(c, OP.x + 20, 810, 330, 720, Math.sin(T * .6) * 4); pine(c, W - OP.x - 10, 810, 290, 640, Math.sin(T * .6 + 2) * 4); c.restore();
         FLY.forEach(f => {
-          c.save(); c.translate(ox(f.d, sg), 0); const x = OP.x + f.u * OP.w + Math.sin(T * .4 + f.p) * 30, y = OP.y + f.v * OP.h * .9 + Math.cos(T * .3 + f.p) * 20, a = .4 + .6 * Math.sin(T * 2 + f.p) ** 2;
+          c.save(); moveBackground(c, f.d, sg); const x = OP.x + f.u * OP.w + Math.sin(T * .4 + f.p) * 30, y = OP.y + f.v * OP.h * .9 + Math.cos(T * .3 + f.p) * 20, a = .4 + .6 * Math.sin(T * 2 + f.p) ** 2;
           c.fillStyle = '#fff6a8'; c.globalAlpha = a * .25; c.beginPath(); c.arc(x, y, f.s * 4, 0, 7); c.fill(); c.globalAlpha = a; c.beginPath(); c.arc(x, y, f.s, 0, 7); c.fill(); c.restore()
         });
       } else if (environment == 1) drawOcean(c, sg, W);
@@ -417,57 +475,67 @@
 
       // icons
       c.save(); c.translate(ox(.75, sg), 0); c.shadowColor = 'rgba(0,0,0,.7)'; c.shadowBlur = 8;
-      const ic = (r, e, l, hot) => { c.save(); c.shadowBlur = 0; if (hot) rr(c, r, 14, 'rgba(255,255,255,.22)', 'rgba(255,255,255,.4)'); c.restore(); tx(c, e, r.x + r.w / 2, r.y + 44, 54, '#fff'); tx(c, l, r.x + r.w / 2, r.y + 90, 17, '#fff') };
+      const ic = (r, e, l, hot) => {
+        const center = r.x + r.w / 2, labelCenter = center + (compactLayout(W) ? visualCenterOffset(c, e, 54) : 0);
+        c.save(); c.shadowBlur = 0; if (hot) rr(c, r, 14, 'rgba(255,255,255,.22)', 'rgba(255,255,255,.4)'); c.restore();
+        tx(c, e, center, r.y + 44, 54, '#fff'); tx(c, l, labelCenter, r.y + 90, 17, '#fff');
+      };
       ICONS.forEach((o, i) => ic(UI['i' + i], o[0], o[1], hover == 'i' + i || win == o[2]));
       ic(UI.trash, '🗑️', 'Trash', hover == 'trash');
       c.restore();
 
       // clock
       c.save(); c.translate(ox(.8, sg), 0); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 24; const d = new Date();
-      tx(c, d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), W / 2, 400, 150, '#fff', 'center', 300);
-      tx(c, d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }), W / 2, 495, 32, 'rgba(255,255,255,.92)', 'center', 400);
-      c.restore();
-
-      // display panel
-      c.save(); c.translate(ox(.9, sg), 0); const px = W - 390; rr(c, { x: px, y: 90, w: 300, h: 270 }, 14, 'rgba(14,22,28,.82)', 'rgba(255,255,255,.28)');
-      tx(c, '⚙ Display', px + 17, 112, 18, '#fff', 'left', 700);
-      tx(c, `View  ${innerWidth} × ${innerHeight}`, px + 17, 138, 15, '#d6e4ea', 'left');
-      tx(c, `Screen  ${screen.width} × ${screen.height} @${devicePixelRatio || 1}x`, px + 17, 158, 15, '#d6e4ea', 'left');
-      tx(c, 'Widescreen recommended for VR', px + 17, 178, 13, '#ffd678', 'left');
-      RAT.forEach((_, k) => btn(c, 'a' + k, RN[k], aSel == k));
-      btn(c, 'fs', '⛶ Fullscreen', !!document.fullscreenElement);
-      btn(c, 'dm', 'Depth −', false);
-      btn(c, 'dp', '+', false);
-      tx(c, 'Depth ' + SEP, px + 150, 226, 13, '#9fb4be');
-      tx(c, 'Environment', px + 17, 295, 14, '#d6e4ea', 'left', 600);
-      ENVIRONMENTS.forEach((name, k) => btn(c, 'e' + k, name, !wallpaperPic && environment == k));
+      tx3D(c, d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), W / 2, 95, Math.min(150, W * .27), 300, W - 32);
+      tx3D(c, d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }), W / 2, 158, Math.min(32, W * .045), 400, W - 32);
       c.restore();
 
       // toolbar
       c.save(); c.translate(ox(.7, sg), 0);
-      MODES.forEach((m, k) => { const r = UI['m' + k], on = mode == k; rr(c, r, 14, on ? 'rgba(255,214,120,.28)' : hover == 'm' + k ? 'rgba(255,255,255,.25)' : 'rgba(0,0,0,.35)', on ? '#ffd678' : 'rgba(255,255,255,.3)'); modeIcon(c, k, r.x + r.w / 2, r.y + 34); tx(c, m, r.x + r.w / 2, r.y + 72, 14, on ? '#ffd678' : '#fff') });
+      const compact = compactLayout(W), visibleModes = visibleModeIndexes(W);
+      visibleModes.forEach((k, i) => {
+        const r = UI['m' + k], on = mode == k;
+        rr(c, r, 14, on ? 'rgba(255,214,120,.28)' : hover == 'm' + k ? 'rgba(255,255,255,.25)' : 'rgba(0,0,0,.35)', on ? '#ffd678' : 'rgba(255,255,255,.3)');
+        c.save(); c.translate(r.x + r.w / 2, r.y + 34); if (compact) c.scale(.78, .78); modeIcon(c, k, 0, 0); c.restore();
+        const label = compact ? PHONE_MODE_LABELS[i] : MODES[k];
+        tx(c, label, r.x + r.w / 2, r.y + 72, compact ? 10 : 14, on ? '#ffd678' : '#fff', 'center', 500, compact ? r.w - 4 : undefined);
+      });
       c.restore();
 
-      if (performance.now() < toastU) { c.save(); c.translate(ox(.85, sg), 0); rr(c, { x: W / 2 - 400, y: 715, w: 800, h: 44 }, 22, 'rgba(10,16,22,.88)', 'rgba(255,214,120,.6)'); tx(c, toastT, W / 2, 737, 17, '#fff'); c.restore() }
+      if (performance.now() < toastU) {
+        const toastW = Math.min(800, W - 32);
+        c.save(); c.translate(ox(.85, sg), 0); rr(c, { x: W / 2 - toastW / 2, y: 715, w: toastW, h: 44 }, 22, 'rgba(10,16,22,.88)', 'rgba(255,214,120,.6)');
+        tx(c, toastT, W / 2, 737, Math.min(17, W * .04), '#fff', 'center', 500, toastW - 24); c.restore();
+      }
 
       // window
       if (win) {
         c.save(); c.translate(ox(.9, sg), 0);
-        const R = UI.win, projectedVideo = win == 'player' && (mode == 1 || mode == 2);
+        const R = UI.win, compact = compactLayout(W), pictureCompact = compact && (win == 'pictures' || win == 'viewer');
+        const projectedVideo = win == 'player' && (mode == 1 || mode == 2);
         c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 30;
         rr(c, R, 16, 'rgba(16,24,32,.95)', 'rgba(255,255,255,.3)');
         c.shadowBlur = 0;
 
-        tx(c, { pc: '🖥️ My Computer', videos: '🎥 Videos · 3D SBS', pictures: '🖼️ Pictures · 3D SBS', viewer: '🖼️ ' + (pics[picIdx]?.title || 'Picture'), games: '🕹️ Games', player: '🎥 3D SBS Demo' }[win], R.x + 30, R.y + 28, 22, '#fff', 'left', 600, win == 'viewer' ? 485 : 660);
+        const title = { pc: '🖥️ My Computer', videos: '🎥 Videos · 3D SBS', pictures: '🖼️ Pictures · 3D SBS', viewer: '🖼️ ' + (pics[picIdx]?.title || 'Picture'), games: '🕹️ Games', player: '🎥 3D SBS Demo' }[win];
+        const titleWidth = pictureCompact ? R.w - 220 : compact ? R.w - 80 : win == 'viewer' ? 485 : 660;
+        tx(c, title, R.x + (pictureCompact ? 24 : 30), R.y + 28, compact ? 18 : 22, '#fff', 'left', 600, titleWidth);
         btn(c, 'x', '✕', false);
 
-        if (win == 'pc') [
-          `Viewport    ${innerWidth} × ${innerHeight}`,
-          `Screen        ${screen.width} × ${screen.height}  (${DPR}x pixels)`,
-          `Stage          ${A.toFixed(2)}:1  (${RN[aSel]})`,
-          `Mode           ${MODES[mode]}`,
-          `Fullscreen  ${document.fullscreenElement ? 'on' : 'off'}`
-        ].forEach((s, i) => tx(c, s, R.x + 30, R.y + 100 + i * 44, 21, '#dfe9ef', 'left'));
+        if (win == 'pc') {
+          tx(c, 'Display', R.x + 24, R.y + 72, 18, '#fff', 'left', 700);
+          tx(c, `View  ${innerWidth} × ${innerHeight}`, R.x + 24, R.y + 100, 15, '#d6e4ea', 'left', 500, R.w - 48);
+          tx(c, `Screen  ${screen.width} × ${screen.height} @${DPR}x`, R.x + 24, R.y + 124, 15, '#d6e4ea', 'left', 500, R.w - 48);
+          tx(c, `Stage  ${A.toFixed(2)}:1 (${RN[aSel]}) · Mode  ${MODES[mode]}`, R.x + 24, R.y + 148, 15, '#d6e4ea', 'left', 500, R.w - 48);
+          RAT.forEach((_, k) => btn(c, 'a' + k, RN[k], aSel == k));
+          btn(c, 'fs', '⛶ Fullscreen', !!document.fullscreenElement);
+          btn(c, 'dm', '−', false);
+          btn(c, 'dp', '+', false);
+          tx(c, `Depth ${SEP}`, UI.dm.x - 46, UI.dm.y + UI.dm.h / 2, 13, '#9fb4be', 'center', 500, 78);
+          tx(c, 'Environment', R.x + 24, R.y + 309, 14, '#d6e4ea', 'left', 600);
+          ENVIRONMENTS.forEach((name, k) => btn(c, 'e' + k, name, !wallpaperPic && environment == k));
+          if (compactLayout(W)) btn(c, 'motion', motionEnabled ? 'Tilt parallax: On' : 'Enable tilt parallax', motionEnabled);
+        }
 
         if (win == 'videos') VIDS.forEach((v, k) => {
           const r = UI['r' + k], gg = c.createLinearGradient(r.x, r.y, r.x + r.w, r.y + r.h);
@@ -478,31 +546,38 @@
         });
 
         if (win == 'pictures') {
-          btn(c, 'openpic', '📂 Open Image', false);
+          btn(c, 'openpic', pictureCompact ? 'Open' : '📂 Open Image', false);
           const start = picPage * 6;
           for (let k = 0; k < 6 && start + k < pics.length; k++) {
             const p = pics[start + k], r = UI['r' + k];
             rr(c, r, 12, hover == 'r' + k ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.07)', hover == 'r' + k ? '#ffd678' : 'rgba(255,255,255,.24)');
-            drawPicEye(c, p, { x: r.x + 8, y: r.y + 8, w: r.w - 16, h: 118 }, sg, true);
-            tx(c, p.title, r.x + r.w / 2, r.y + 146, 16, '#fff', 'center', 500, r.w - 16);
+            drawPicEye(c, p, { x: r.x + 8, y: r.y + 8, w: r.w - 16, h: pictureCompact ? r.h - 36 : 118 }, sg, true);
+            tx(c, p.title, r.x + r.w / 2, pictureCompact ? r.y + r.h - 14 : r.y + 146, pictureCompact ? 14 : 16, '#fff', 'center', 500, r.w - 16);
           }
           if (pics.length > 6) {
             btn(c, 'picprevp', '◀ Prev', false);
             btn(c, 'picnextp', 'Next ▶', false);
-            tx(c, `Page ${picPage + 1} / ${Math.ceil(pics.length / 6)}`, R.x + R.w / 2, R.y + 450, 14, '#b9cbd4');
+            tx(c, `Page ${picPage + 1} / ${Math.ceil(pics.length / 6)}`, R.x + R.w / 2, pictureCompact ? R.y + R.h - 38 : R.y + 450, 14, '#b9cbd4');
           } else {
-            tx(c, 'Click a picture to view in 3D · or drop SBS / Top-Bottom images anywhere', R.x + R.w / 2, R.y + 452, 14, '#9fb4be');
+            const hint = pictureCompact ? 'Tap an image to view it' : 'Click a picture to view in 3D · or drop SBS / Top-Bottom images anywhere';
+            tx(c, hint, R.x + R.w / 2, pictureCompact ? R.y + R.h - 30 : R.y + 452, pictureCompact ? 13 : 14, '#9fb4be', 'center', 500, R.w - 48);
           }
         }
 
         if (win == 'viewer') {
           const p = pics[picIdx];
-          btn(c, 'backpics', '◀ Grid', false);
-          btn(c, 'openpic', '📂 Open', false);
-          drawPicEye(c, p, { x: R.x + 24, y: R.y + 58, w: R.w - 48, h: 350 }, sg, false);
-          btn(c, 'picprev', '◀ Prev', false);
-          btn(c, 'picnext', 'Next ▶', false);
-          tx(c, `${picIdx + 1} / ${pics.length}`, R.x + 247, R.y + 439, 15, '#d6e4ea');
+          btn(c, 'backpics', pictureCompact ? 'Grid' : '◀ Grid', false);
+          btn(c, 'openpic', pictureCompact ? 'Open' : '📂 Open', false);
+          drawPicEye(c, p, { x: R.x + 24, y: R.y + 62, w: R.w - 48, h: pictureCompact ? 420 : 350 }, sg, false);
+          if (pictureCompact) {
+            tx(c, `${picIdx + 1} / ${pics.length}`, R.x + R.w / 2, R.y + 486, 14, '#d6e4ea');
+            btn(c, 'picprev', 'Prev', false);
+            btn(c, 'picnext', 'Next', false);
+          } else {
+            btn(c, 'picprev', '◀ Prev', false);
+            btn(c, 'picnext', 'Next ▶', false);
+            tx(c, `${picIdx + 1} / ${pics.length}`, R.x + 247, R.y + 439, 15, '#d6e4ea');
+          }
           const fmtLabel = (PIC_FMTS.find(f => f[0] == p?.fmt) || PIC_FMTS[0])[1];
           btn(c, 'picfmt', 'Mode: ' + fmtLabel, false);
           btn(c, 'picswap', 'Swap L/R', !!p?.swap);
@@ -630,10 +705,11 @@
       }
       const src = picSource(pic, sg, true);
       if (!src) { c.fillStyle = '#05080b'; c.fillRect(OP.x, OP.y, OP.w, OP.h); return }
-      const shiftX = mode == 0 ? ox(.2, sg) : 0, bleed = mode == 0 ? 50 : 0;
-      const s = Math.max((OP.w + bleed) / src.dw, OP.h / src.dh);
+      const shiftX = (mode == 0 ? ox(.2, sg) : 0) + motionX * (.5 - .2), shiftY = motionY * (.5 - .2);
+      const bleed = mode == 0 ? 50 : 0, motionBleed = Math.max(Math.abs(motionX), Math.abs(motionY)) * 2;
+      const s = Math.max((OP.w + bleed + motionBleed) / src.dw, (OP.h + motionBleed) / src.dh);
       const w = src.dw * s, h = src.dh * s;
-      c.drawImage(src.el, src.sx, src.sy, src.sw, src.sh, OP.x + (OP.w - w) / 2 + shiftX, OP.y + (OP.h - h) / 2, w, h);
+      c.drawImage(src.el, src.sx, src.sy, src.sw, src.sh, OP.x + (OP.w - w) / 2 + shiftX, OP.y + (OP.h - h) / 2 + shiftY, w, h);
     }
 
     function drawPicEye(c, pic, vp, sg, thumb) {
@@ -661,6 +737,8 @@
 
     function frame(now) {
       T = (now - t0) / 1000; const V = vps(); AUTO = (V[0].w / V[0].kx) / (V[0].h / V[0].ky);
+      motionX += (motionTargetX - motionX) * .12;
+      motionY += (motionTargetY - motionY) * .12;
       const tg = aSel ? RAT[aSel] : AUTO; A += (tg - A) * .12; if (Math.abs(tg - A) < .002) A = tg;
       const W = 900 * A;
       if (mode == 0) activeSg = flatSg(W);
@@ -695,6 +773,54 @@
 
     function fs() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.() }
 
+    function onDeviceOrientation(e) {
+      if (!motionEnabled || e.beta == null || e.gamma == null) return;
+      if (motionBaseBeta == null || motionBaseGamma == null) {
+        motionBaseBeta = e.beta; motionBaseGamma = e.gamma;
+        return;
+      }
+      const delta = (value, base) => {
+        let angle = value - base;
+        if (angle > 180) angle -= 360;
+        if (angle < -180) angle += 360;
+        return angle;
+      };
+      const clamp = value => Math.max(-1, Math.min(1, value));
+      motionTargetX = -clamp(delta(e.gamma, motionBaseGamma) / 25) * 18;
+      motionTargetY = -clamp(delta(e.beta, motionBaseBeta) / 25) * 12;
+    }
+
+    async function togglePhoneMotion() {
+      if (motionEnabled) {
+        motionEnabled = false; motionBaseBeta = motionBaseGamma = null;
+        motionTargetX = motionTargetY = 0;
+        toast('Tilt parallax off');
+        return;
+      }
+      const Orientation = window.DeviceOrientationEvent;
+      if (!Orientation) { toast('Phone tilt is not available in this browser.', 6000); return }
+      if (!window.isSecureContext && /iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+        toast('iPhone tilt needs HTTPS. Open this page over HTTPS, then enable tilt.', 7000);
+        return;
+      }
+      try {
+        if (typeof Orientation.requestPermission == 'function') {
+          const permission = await Orientation.requestPermission();
+          if (permission != 'granted') { toast('Motion permission was not granted.', 6000); return }
+        }
+        motionBaseBeta = motionBaseGamma = null;
+        motionEnabled = true;
+        if (!motionListenerAdded) {
+          window.addEventListener('deviceorientation', onDeviceOrientation, { passive: true });
+          motionListenerAdded = true;
+        }
+        toast('Tilt parallax on. Tilt the phone to move the background.', 5000);
+      } catch (error) {
+        const detail = error instanceof Error ? ` ${error.message}` : '';
+        toast(`Could not enable phone tilt.${detail}`, 7000);
+      }
+    }
+
     function act(id) {
       if (!id) return;
       if (id[0] == 'i' && id.length == 2) { if (win == 'player' && video) video.pause(); win = ICONS[+id[1]][2] }
@@ -707,6 +833,7 @@
       else if (id == 'fullscreen') {
         if (!document.fullscreenElement) { const p = cv.requestFullscreen?.(); if (p && p.catch) p.catch(() => toast('Fullscreen is unavailable in this browser.', 5000)) }
       }
+      else if (id == 'motion') togglePhoneMotion();
       else if (id == 'makewall' && pics[picIdx]) {
         if (wallpaperPic === pics[picIdx]) {
           wallpaperPic = null;
@@ -761,8 +888,9 @@
     });
 
     if (/Quest|OculusBrowser|Pico|VR/i.test(navigator.userAgent)) { mode = 2; toast('VR browser detected: SBS Left/Right selected', 6000) }
+    else if (innerWidth / innerHeight < 800 / 900) toast('Red/Cyan for anaglyph glasses', 3500);
     else toast('Press F for fullscreen · keys 1–6 switch modes · in Virtual Desktop pick an SBS mode', 2400);
-    setTimeout(() => { if (aSel == 0 && AUTO < 2.1) { aSel = 2; toast('Widescreen 21:9 enabled: best for VR headsets', 5000) } }, 2500);
+    setTimeout(() => { if (aSel == 0 && AUTO > 1.25 && AUTO < 2.1) { aSel = 2; toast('Widescreen 21:9 enabled: best for VR headsets', 5000) } }, 2500);
     requestAnimationFrame(frame);
   </script>
 </body>
