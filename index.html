@@ -83,7 +83,10 @@
       return pics.length - 1;
     }
     USER_PICS.forEach(([title, src, fmt]) => addImagePic(title, src, fmt));
-    addProceduralPic('Sunny Beach', drawBeach, 'sbs');
+    addProceduralPic('Beach', drawBeach, 'sbs');
+    addProceduralPic('Forrest', drawForrest, 'sbs');
+    addProceduralPic('Windmill', drawWindmill, 'sbs');
+    addProceduralPic('Snow', (c, sg, W) => drawSnow(c, sg, W, { x: 70, y: 70, w: W - 140, h: 700 }), 'sbs');
     const BUILTIN_PICS = pics.length; // only built-in pictures can be remembered as wallpaper (opened files don't survive a reload)
     const fileInput = document.createElement('input');
     fileInput.type = 'file'; fileInput.accept = 'image/*'; fileInput.multiple = true; fileInput.style.display = 'none';
@@ -509,7 +512,7 @@
 
     function phoneLayout() { return Math.min(innerWidth, innerHeight) < 600 }
     function compactLayout(W) { return W < 800 || phoneLayout() }
-    function visibleModeIndexes(W) { return compactLayout(W) ? PHONE_MODE_IDS : MODES.map((_, k) => k) }
+    function visibleModeIndexes(W) { return phoneLayout() ? [] : compactLayout(W) ? PHONE_MODE_IDS : MODES.map((_, k) => k) }
 
     function addDisplayControls(P, R, compact) {
       const left = R.x + 24, contentW = R.w - 48, gap = 8;
@@ -519,9 +522,9 @@
       const depthX = left + contentW - 152;
       P('dm', depthX + 88, R.y + 244, 28, 36, .9);
       P('dp', depthX + 124, R.y + 244, 28, 36, .9);
-      const envW = Math.min(170, (contentW - gap * (ENVIRONMENTS.length - 1)) / ENVIRONMENTS.length);
-      ENVIRONMENTS.forEach((_, k) => P('e' + k, left + k * (envW + gap), R.y + 328, envW, 36, .9));
-      if (compact) P('motion', left, R.y + 382, contentW, 36, .9);
+      const modeCols = compact ? 3 : MODES.length, modeGap = 8, modeW = (contentW - modeGap * (modeCols - 1)) / modeCols;
+      MODES.forEach((_, k) => P('pm' + k, left + (k % modeCols) * (modeW + modeGap), R.y + 304 + Math.floor(k / modeCols) * 42, modeW, 36, .9));
+      if (compact) P('motion', left, R.y + 402, contentW, 36, .9);
     }
 
     function buildUI(W) {
@@ -533,7 +536,7 @@
         if (landscapePhone) P('i' + i, W * (i + .5) / ICONS.length - 52 * PX, 100 * PX, 104 * PX, 78 * PX, .75);
         else P('i' + i, iconX, iconTop + i * 120, 110, 105, .75);
       });
-      P('trash', landscapePhone ? W - 100 * PX : W - (compact ? 160 : 205), landscapePhone ? 250 * PX : compact ? 610 : 640, landscapePhone ? 90 * PX : 110, landscapePhone ? 76 * PX : 105, .75);
+      P('trash', landscapePhone ? W - 220 * PX : W - (compact ? 160 : 205), landscapePhone ? 250 * PX : compact ? 610 : 640, landscapePhone ? 90 * PX : 110, landscapePhone ? 76 * PX : 105, .75);
 
       const visibleModes = visibleModeIndexes(W);
       const modeGap = compact ? 4 : 10;
@@ -547,7 +550,7 @@
         const responsiveCompact = pcCompact || pictureCompact || listCompact;
         const ww = responsiveCompact ? landscapePhone ? Math.min(760, W - 32) : W - 32 : 760;
         const listH = win == 'videos' ? 90 + VIDS.length * 180 : win == 'games' ? 92 + GAMES.length * 92 : 62 + playerVideoH(ww) + 150;
-        const wh = pcCompact ? 440 : pictureCompact ? 590 : listCompact ? listH : 480, wx = (W - ww) / 2;
+        const wh = pcCompact ? 480 : pictureCompact ? 590 : listCompact ? listH : 480, wx = (W - ww) / 2;
         const wy = pcCompact ? 230 : pictureCompact ? 175 : listCompact ? 175 : 150, R = { x: wx, y: wy, w: ww, h: wh };
         P('win', R.x, R.y, R.w, R.h, .9);
         P('x', R.x + R.w - 50, R.y + 10, 40, 36, .9);
@@ -621,26 +624,35 @@
       c.restore();
     }
 
+    function drawForrest(c, sg, W) {
+      c.save(); moveBackground(c, 0, sg);
+      let g = c.createLinearGradient(0, 0, 0, 700); g.addColorStop(0, '#8fc7e6'); g.addColorStop(1, '#f6f0cf');
+      c.fillStyle = g; c.fillRect(-300, 0, W + 600, 900);
+      g = c.createRadialGradient(W * .72, 260, 10, W * .72, 260, 380); g.addColorStop(0, 'rgba(255,250,220,.95)'); g.addColorStop(1, 'rgba(255,250,220,0)');
+      c.fillStyle = g; c.fillRect(-300, 0, W + 600, 900); c.restore();
+      LAY.forEach((L, i) => {
+        const f = .85 - i * .2, by = 560 + i * 55; c.save(); moveBackground(c, L.d, sg);
+        c.fillStyle = `rgb(${190 * f + 14 * (1 - f) | 0},${215 * f + 60 * (1 - f) | 0},${215 * f + 38 * (1 - f) | 0})`; c.fillRect(-300, by, W + 600, 900);
+        L.trees.forEach(r => pine(c, -150 + r.u * (W + 300), by, r.w, r.h, Math.sin(T * .8 + r.p) * 1.5 * (i + 1)));
+        if (i < 4) { c.fillStyle = 'rgba(228,240,235,.14)'; c.fillRect(-300, by - 120, W + 600, 900) }
+        c.restore();
+      });
+      c.save(); moveBackground(c, .6, sg); c.fillStyle = '#0f3320'; c.fillRect(-300, 720, W + 600, 200); c.restore();
+      c.save(); moveBackground(c, .8, sg); c.fillStyle = '#0a2416'; pine(c, 90, 810, 330, 720, Math.sin(T * .6) * 4); pine(c, W - 80, 810, 290, 640, Math.sin(T * .6 + 2) * 4); c.restore();
+      FLY.forEach(f => {
+        c.save(); moveBackground(c, f.d, sg); const x = 70 + f.u * (W - 140) + Math.sin(T * .4 + f.p) * 30, y = 70 + f.v * 630 + Math.cos(T * .3 + f.p) * 20, a = .4 + .6 * Math.sin(T * 2 + f.p) ** 2;
+        c.fillStyle = '#fff6a8'; c.globalAlpha = a * .25; c.beginPath(); c.arc(x, y, f.s * 4, 0, 7); c.fill(); c.globalAlpha = a; c.beginPath(); c.arc(x, y, f.s, 0, 7); c.fill(); c.restore();
+      });
+    }
+
     function eye(c, sg, W) {
-      const H = 900, F = 70 * FS, OP = { x: F, y: F, w: W - 2 * F, h: H - F - 130 * FS };
+      const H = 900, phoneScreen = phoneLayout(), landscapeScreen = phoneScreen && innerWidth > innerHeight;
+      const side = landscapeScreen ? 130 * FS : 70 * FS, top = phoneScreen && !landscapeScreen ? 130 * FS : 70 * FS, bottom = landscapeScreen ? 70 * FS : 130 * FS;
+      const OP = { x: side, y: top, w: W - 2 * side, h: H - top - bottom };
       c.save(); c.beginPath(); c.rect(OP.x, OP.y, OP.w, OP.h); c.clip();
       if (wallpaperPic) drawPicWallpaper(c, wallpaperPic, OP, sg, W);
-      else if (environment == 0) {
-        c.save(); moveBackground(c, 0, sg); let g = c.createLinearGradient(0, 0, 0, 700); g.addColorStop(0, '#8fc7e6'); g.addColorStop(1, '#f6f0cf'); c.fillStyle = g; c.fillRect(-300, 0, W + 600, H);
-        g = c.createRadialGradient(W * .72, 260, 10, W * .72, 260, 380); g.addColorStop(0, 'rgba(255,250,220,.95)'); g.addColorStop(1, 'rgba(255,250,220,0)'); c.fillStyle = g; c.fillRect(-300, 0, W + 600, H); c.restore();
-        LAY.forEach((L, i) => {
-          const f = .85 - i * .2, by = 560 + i * 55; c.save(); moveBackground(c, L.d, sg);
-          c.fillStyle = `rgb(${190 * f + 14 * (1 - f) | 0},${215 * f + 60 * (1 - f) | 0},${215 * f + 38 * (1 - f) | 0})`; c.fillRect(-300, by, W + 600, H);
-          L.trees.forEach(r => pine(c, -150 + r.u * (W + 300), by, r.w, r.h, Math.sin(T * .8 + r.p) * 1.5 * (i + 1)));
-          if (i < 4) { c.fillStyle = 'rgba(228,240,235,.14)'; c.fillRect(-300, by - 120, W + 600, H) } c.restore()
-        });
-        c.save(); moveBackground(c, .6, sg); c.fillStyle = '#0f3320'; c.fillRect(-300, 720, W + 600, 200); c.restore();
-        c.save(); moveBackground(c, .8, sg); c.fillStyle = '#0a2416'; pine(c, OP.x + 20, 810, 330, 720, Math.sin(T * .6) * 4); pine(c, W - OP.x - 10, 810, 290, 640, Math.sin(T * .6 + 2) * 4); c.restore();
-        FLY.forEach(f => {
-          c.save(); moveBackground(c, f.d, sg); const x = OP.x + f.u * OP.w + Math.sin(T * .4 + f.p) * 30, y = OP.y + f.v * OP.h * .9 + Math.cos(T * .3 + f.p) * 20, a = .4 + .6 * Math.sin(T * 2 + f.p) ** 2;
-          c.fillStyle = '#fff6a8'; c.globalAlpha = a * .25; c.beginPath(); c.arc(x, y, f.s * 4, 0, 7); c.fill(); c.globalAlpha = a; c.beginPath(); c.arc(x, y, f.s, 0, 7); c.fill(); c.restore()
-        });
-      } else if (environment == 1) drawWindmill(c, sg, W);
+      else if (environment == 0) drawForrest(c, sg, W);
+      else if (environment == 1) drawWindmill(c, sg, W);
       else if (environment == 2) drawBeach(c, sg, W);
       else drawSnow(c, sg, W, OP);
       c.restore();
@@ -720,8 +732,8 @@
           btn(c, 'dm', '−', false);
           btn(c, 'dp', '+', false);
           tx(c, `Depth ${SEP}`, UI.dm.x - 46, UI.dm.y + UI.dm.h / 2, 13, '#9fb4be', 'center', 500, 78);
-          tx(c, 'Environment', R.x + 24, R.y + 309, 14, '#d6e4ea', 'left', 600);
-          ENVIRONMENTS.forEach((name, k) => btn(c, 'e' + k, name, !wallpaperPic && environment == k));
+          tx(c, 'View mode', R.x + 24, R.y + 288, 14, '#d6e4ea', 'left', 600);
+          ['Flat', 'SBS T/B', 'SBS L/R', 'Red/Cyan', 'Inficolor', 'VR'].forEach((label, k) => btn(c, 'pm' + k, label, mode == k));
           if (compactLayout(W)) btn(c, 'motion', motionEnabled ? 'Tilt parallax: On' : 'Enable tilt parallax', motionEnabled);
         }
 
@@ -1056,6 +1068,7 @@
         if (!document.fullscreenElement) { const p = cv.requestFullscreen?.(); if (p && p.catch) p.catch(() => toast('Fullscreen is unavailable in this browser.', 5000)) }
       }
       else if (id == 'motion') togglePhoneMotion();
+      else if (id.startsWith('pm')) setMode(+id.slice(2));
       else if (id == 'makewall' && pics[picIdx]) {
         if (wallpaperPic === pics[picIdx]) {
           wallpaperPic = null;
