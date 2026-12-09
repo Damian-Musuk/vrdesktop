@@ -60,6 +60,7 @@
 
     let mode = 0, environment = 0, wallpaperPic = null, SEP = 34, aSel = 0, A = 16 / 9, AUTO = 16 / 9, mx = 800, my = 450, activeSg = 0, win = null, hover = null, T = 0, UI = {}, UL = [], toastT = '', toastU = 0, video = null, dragControl = null, picIdx = 0, picPage = 0;
     let motionEnabled = false, motionListenerAdded = false, motionBaseBeta = null, motionBaseGamma = null;
+    let FS = 1; // frame/toolbar scale: keeps the brown frame the same on-screen size in portrait and landscape
     let motionX = 0, motionY = 0, motionTargetX = 0, motionTargetY = 0;
     const pics = [];
     function inferPicFmt(name, w, h) {
@@ -157,7 +158,7 @@
       c.globalAlpha = 1; c.restore();
 
       c.save(); moveBackground(c, .55, sg);
-      const sand = c.createLinearGradient(0, 580, 0, 790); sand.addColorStop(0, '#e2b987'); sand.addColorStop(1, '#b8895d'); c.fillStyle = sand; c.beginPath(); c.moveTo(-300, 572); c.bezierCurveTo(W * .28, 550, W * .55, 656, W + 300, 610); c.lineTo(W + 300, 820); c.lineTo(-300, 820); c.closePath(); c.fill();
+      const sand = c.createLinearGradient(0, 580, 0, 790); sand.addColorStop(0, '#e2b987'); sand.addColorStop(1, '#b8895d'); c.fillStyle = sand; c.beginPath(); c.moveTo(-300, 572); c.bezierCurveTo(W * .28, 550, W * .55, 656, W + 300, 610); c.lineTo(W + 300, 920); c.lineTo(-300, 920); c.closePath(); c.fill();
       c.beginPath(); c.moveTo(-300, 572); c.bezierCurveTo(W * .28, 550, W * .55, 656, W + 300, 610); c.strokeStyle = 'rgba(255,243,210,.88)'; c.lineWidth = 7; c.stroke();
       c.beginPath(); c.moveTo(-300, 582); c.bezierCurveTo(W * .28, 560, W * .55, 666, W + 300, 620); c.strokeStyle = 'rgba(255,255,255,.44)'; c.lineWidth = 2; c.stroke();
       c.restore();
@@ -234,7 +235,9 @@
       c.restore();
       // foreground snow bank + big snowy pines framing the view
       c.save(); moveBackground(c, .6, sg); c.fillStyle = '#ffffff'; c.fillRect(-300, 740, W + 600, 200); c.restore();
-      c.save(); moveBackground(c, .8, sg); snowyPine(c, OP.x + 20, 810, 330, 720, '#173a2c', '#ffffff'); snowyPine(c, W - OP.x - 10, 810, 290, 640, '#173a2c', '#ffffff'); c.restore();
+      c.save(); moveBackground(c, .8, sg); snowyPine(c, OP.x + 20, 810, 330, 720, '#173a2c', '#ffffff'); snowyPine(c, W - OP.x - 10, 810, 290, 640, '#173a2c', '#ffffff');
+      c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(-300, 920); c.lineTo(-300, 760); c.quadraticCurveTo(OP.x + 20, 715, OP.x + 240, 770); c.quadraticCurveTo(W / 2, 800, W - OP.x - 220, 772); c.quadraticCurveTo(W - OP.x, 718, W + 300, 760); c.lineTo(W + 300, 920); c.closePath(); c.fill();
+      c.restore();
       // falling snowflakes, nearer ones bigger and faster
       c.fillStyle = '#ffffff';
       FLAKES.forEach(f => {
@@ -335,7 +338,7 @@
       c.fillStyle = sand;
       c.beginPath(); c.moveTo(-300, shoreY(-300) - 24);
       for (let x = -260; x <= W + 300; x += 40) c.lineTo(x, shoreY(x) - 24);
-      c.lineTo(W + 300, 820); c.lineTo(-300, 820); c.closePath(); c.fill();
+      c.lineTo(W + 300, 920); c.lineTo(-300, 920); c.closePath(); c.fill();
 
       const sheen = .28 + .15 * Math.sin(p * TAU * 6 - 1.1);
       c.fillStyle = `rgba(136,92,48,${sheen.toFixed(3)})`;
@@ -468,7 +471,7 @@
       const visibleModes = visibleModeIndexes(W);
       const modeGap = compact ? 4 : 10, modeW = compact ? (W - 24 - modeGap * (visibleModes.length - 1)) / visibleModes.length : 130;
       const x0 = compact ? 12 : W / 2 - 415;
-      visibleModes.forEach((k, i) => P('m' + k, x0 + i * (modeW + modeGap), 792, modeW, 88, .7));
+      visibleModes.forEach((k, i) => P('m' + k, x0 + i * (modeW + modeGap), 900 - 108 * FS, modeW, 88 * FS, .7));
 
       if (win) {
         const pcCompact = win == 'pc' && compact, pictureCompact = compact && (win == 'pictures' || win == 'viewer');
@@ -550,7 +553,7 @@
     }
 
     function eye(c, sg, W) {
-      const H = 900, OP = { x: 70, y: 70, w: W - 140, h: 700 };
+      const H = 900, F = 70 * FS, OP = { x: F, y: F, w: W - 2 * F, h: H - F - 130 * FS };
       c.save(); c.beginPath(); c.rect(OP.x, OP.y, OP.w, OP.h); c.clip();
       if (wallpaperPic) drawPicWallpaper(c, wallpaperPic, OP, sg, W);
       else if (environment == 0) {
@@ -601,10 +604,14 @@
       const compact = compactLayout(W), visibleModes = visibleModeIndexes(W);
       visibleModes.forEach((k, i) => {
         const r = UI['m' + k], on = mode == k;
-        rr(c, r, 14, on ? 'rgba(255,214,120,.28)' : hover == 'm' + k ? 'rgba(255,255,255,.25)' : 'rgba(0,0,0,.35)', on ? '#ffd678' : 'rgba(255,255,255,.3)');
-        c.save(); c.translate(r.x + r.w / 2, r.y + 34); if (compact) c.scale(.78, .78); modeIcon(c, k, 0, 0); c.restore();
+        rr(c, r, 14 * FS, on ? 'rgba(255,214,120,.28)' : hover == 'm' + k ? 'rgba(255,255,255,.25)' : 'rgba(0,0,0,.35)', on ? '#ffd678' : 'rgba(255,255,255,.3)');
+        // contents are laid out for an 88-tall button and scaled with the frame
+        const small = compact && FS > .95;
+        c.save(); c.translate(r.x + r.w / 2, r.y); c.scale(FS, FS);
+        c.save(); c.translate(0, 34); if (small) c.scale(.78, .78); modeIcon(c, k, 0, 0); c.restore();
         const label = compact ? PHONE_MODE_LABELS[i] : MODES[k];
-        tx(c, label, r.x + r.w / 2, r.y + 72, compact ? 10 : 14, on ? '#ffd678' : '#fff', 'center', 500, compact ? r.w - 4 : undefined);
+        tx(c, label, 0, 72, small ? 10 : 14, on ? '#ffd678' : '#fff', 'center', 500, compact ? r.w / FS - 4 : undefined);
+        c.restore();
       });
       c.restore();
 
@@ -848,7 +855,8 @@
       motionX += (motionTargetX - motionX) * .12;
       motionY += (motionTargetY - motionY) * .12;
       const tg = aSel ? RAT[aSel] : AUTO; A += (tg - A) * .12; if (Math.abs(tg - A) < .002) A = tg;
-      const W = 900 * A;
+      const W = 900 * A, fv = V[0], kRef = Math.min(fv.w / fv.kx, fv.h / fv.ky) / 900;
+      FS = Math.min(1, kRef / fit(fv).k);
       if (mode == 0) activeSg = flatSg(W);
       else if (mode >= 3) activeSg = -1;
       buildUI(W);
