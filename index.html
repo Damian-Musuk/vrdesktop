@@ -106,6 +106,8 @@
     const LAY = [.04, .16, .28, .4, .55].map((d, i) => ({ d, trees: Array.from({ length: [14, 18, 22, 18, 12][i] }, () => ({ u: rnd(), h: 140 + rnd() * 160 + i * 50, w: 60 + rnd() * 50 + i * 14, p: rnd() * 6 })) }));
     const FLY = Array.from({ length: 60 }, () => ({ u: rnd(), v: rnd(), d: .3 + rnd() * .7, p: rnd() * 9, s: 1 + rnd() * 2.5 }));
     const ox = (d, s) => s * (.5 - d) * SEP;
+    // Foreground UI (icons, clock, toolbar, windows, cursor): keep stereo depth offsets, but no mouse parallax in Flat mode
+    const uox = (d, s) => ox(d, mode == 0 ? 0 : s);
     const backgroundX = (d, s) => ox(d, s) + motionX * (.5 - d);
     const backgroundY = d => motionY * (.5 - d);
     const moveBackground = (c, d, s) => c.translate(backgroundX(d, s), backgroundY(d));
@@ -374,7 +376,7 @@
     }
 
     function buildUI(W) {
-      // Record depth layer `d` with each hit region so hit() applies the exact same ox(d, sg) shift used when rendering
+      // Record depth layer `d` with each hit region so hit() applies the exact same uox(d, sg) shift used when rendering
       const u = [], P = (id, x, y, w, h, d = .5) => u.push({ id, x, y, w, h, d });
       const compact = compactLayout(W), iconTop = compact ? 200 : 110;
       ICONS.forEach((_, i) => P('i' + i, 95, iconTop + i * 120, 110, 105, .75));
@@ -492,7 +494,7 @@
       c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = 8; c.strokeRect(OP.x, OP.y, OP.w, OP.h); c.strokeStyle = 'rgba(255,220,170,.25)'; c.lineWidth = 3; c.strokeRect(6, 6, W - 12, H - 12);
 
       // icons
-      c.save(); c.translate(ox(.75, sg), 0); c.shadowColor = 'rgba(0,0,0,.7)'; c.shadowBlur = 8;
+      c.save(); c.translate(uox(.75, sg), 0); c.shadowColor = 'rgba(0,0,0,.7)'; c.shadowBlur = 8;
       const ic = (r, e, l, hot) => {
         const center = r.x + r.w / 2;
         c.save(); c.shadowBlur = 0; if (hot) rr(c, r, 14, 'rgba(255,255,255,.22)', 'rgba(255,255,255,.4)'); c.restore();
@@ -503,13 +505,13 @@
       c.restore();
 
       // clock
-      c.save(); c.translate(ox(.8, sg), 0); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 24; const d = new Date();
+      c.save(); c.translate(uox(.8, sg), 0); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 24; const d = new Date();
       tx3D(c, d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), W / 2, 95, Math.min(150, W * .27), 300, W - 32);
       tx3D(c, d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }), W / 2, 158, Math.min(32, W * .045), 400, W - 32);
       c.restore();
 
       // toolbar
-      c.save(); c.translate(ox(.7, sg), 0);
+      c.save(); c.translate(uox(.7, sg), 0);
       const compact = compactLayout(W), visibleModes = visibleModeIndexes(W);
       visibleModes.forEach((k, i) => {
         const r = UI['m' + k], on = mode == k;
@@ -522,13 +524,13 @@
 
       if (performance.now() < toastU) {
         const toastW = Math.min(800, W - 32);
-        c.save(); c.translate(ox(.85, sg), 0); rr(c, { x: W / 2 - toastW / 2, y: 715, w: toastW, h: 44 }, 22, 'rgba(10,16,22,.88)', 'rgba(255,214,120,.6)');
+        c.save(); c.translate(uox(.85, sg), 0); rr(c, { x: W / 2 - toastW / 2, y: 715, w: toastW, h: 44 }, 22, 'rgba(10,16,22,.88)', 'rgba(255,214,120,.6)');
         tx(c, toastT, W / 2, 737, Math.min(17, W * .04), '#fff', 'center', 500, toastW - 24); c.restore();
       }
 
       // window
       if (win) {
-        c.save(); c.translate(ox(.9, sg), 0);
+        c.save(); c.translate(uox(.9, sg), 0);
         const R = UI.win, compact = compactLayout(W), pictureCompact = compact && (win == 'pictures' || win == 'viewer');
         const projectedVideo = win == 'player' && (mode == 1 || mode == 2);
         c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 30;
@@ -628,7 +630,7 @@
       }
 
       // cursor (nearest depth)
-      c.save(); c.translate(ox(1, sg) + mx, my); c.scale(1.25, 1.25); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 8; c.shadowOffsetY = 4;
+      c.save(); c.translate(uox(1, sg) + mx, my); c.scale(1.25, 1.25); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 8; c.shadowOffsetY = 4;
       c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 24); c.lineTo(6, 19); c.lineTo(11, 30); c.lineTo(15, 28); c.lineTo(10, 17.5); c.lineTo(18, 17.5); c.closePath();
       c.fillStyle = hover && hover != 'win' ? '#ffd678' : '#fff'; c.fill(); c.shadowColor = 'transparent'; c.lineWidth = 1.5; c.strokeStyle = '#000'; c.stroke(); c.restore();
     }
@@ -649,7 +651,7 @@
     function hit(sg = activeSg) {
       for (let i = UL.length - 1; i >= 0; i--) {
         const o = UL[i];
-        const x0 = o.x + ox(o.d, sg);
+        const x0 = o.x + uox(o.d, sg);
         if (mx >= x0 && mx <= x0 + o.w && my >= o.y && my <= o.y + o.h) return o.id;
       }
       return null;
@@ -677,7 +679,7 @@
 
     function updatePlayerControl(id) {
       const r = UI[id]; if (!video || !r) return;
-      const x0 = r.x + ox(r.d, activeSg);
+      const x0 = r.x + uox(r.d, activeSg);
       const value = Math.max(0, Math.min(1, (mx - x0) / r.w));
       if (id == 'seek' && Number.isFinite(video.duration) && video.duration > 0) video.currentTime = value * video.duration;
       if (id == 'volume') video.volume = value;
