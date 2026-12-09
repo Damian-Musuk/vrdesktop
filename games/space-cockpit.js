@@ -18,7 +18,7 @@
   let extraShipsEarned = 0, bonusShipTimer = 0, hitTimer = 0, gameoverTime = 0;
   let player = { u: .5, v: .82, vx: 0, vy: 0, cruise: .2, thrust: 0 }, aim = { u: .5, v: .43 };
   let cockpitTilt = 0, cockpitTiltTarget = 0;
-  let held = new Set(), joystick = null, controlVector = { x: 0, y: 0 }, joystickPointer = null, firePointers = new Set(), fireKey = false, firing = false;
+  let held = new Set(), joystick = null, controlVector = { x: 0, y: 0 }, joystickPointer = null, fireAimPointer = null, firePointers = new Set(), fireKey = false, firing = false;
   let spawnAsteroid = 0, spawnSaucer = 3, shotTimer = 0, empTimer = 0, fireFlash = 0, lastTime = 0, saveTimer = 0;
   let layout = null, saved = null, travelSpeed = .3;
   try { saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null') } catch { saved = null }
@@ -41,14 +41,15 @@
     if (!fresh && hasContinue()) {
       score = saved.score; lives = clamp(saved.lives || 3, 1, 99); wave = Math.max(1, saved.wave || 1);
       view = saved.view === 'cockpit' ? 'cockpit' : 'flight'; weapon = clamp(saved.weapon || 0, 0, WEAPONS.length - 1);
-    } else { score = 0; lives = 3; wave = 1; weapon = view === 'cockpit' ? 1 : 0; view = view === 'cockpit' ? 'cockpit' : 'flight' }
+    } else { score = 0; lives = 3; wave = 1; weapon = 0; view = view === 'cockpit' ? 'cockpit' : 'flight' }
+    weapon = 0;
     extraShipsEarned = EXTRA_SHIP_SCORES.filter(points => score >= points).length; bonusShipTimer = 0; hitTimer = 0; gameoverTime = 0;
     asteroids = []; saucers = []; shots = []; enemyShots = []; particles = [];
     player = { u: .5, v: .82, vx: 0, vy: 0, cruise: .2, thrust: 0 }; aim = { u: .5, v: .43 }; cockpitTilt = cockpitTiltTarget = 0; travelSpeed = 1;
     spawnAsteroid = .2; spawnSaucer = 2.8; shotTimer = 0; empTimer = 0; fireFlash = 0; saveTimer = 0;
     screen = 'play'; lastTime = 0;
   }
-  function clearControls() { held.clear(); joystick = null; controlVector = { x: 0, y: 0 }; joystickPointer = null; firePointers.clear(); fireKey = false; firing = false }
+  function clearControls() { held.clear(); joystick = null; controlVector = { x: 0, y: 0 }; joystickPointer = null; fireAimPointer = null; cockpitTiltTarget = 0; firePointers.clear(); fireKey = false; firing = false }
   function enter() { active = true; screen = 'welcome'; clearControls() }
   function exit() { save(); active = false; clearControls() }
   function togglePause() {
@@ -78,7 +79,6 @@
     return {
       stick: { x: OP.x + r + 12, y: OP.y + OP.h - r - 20, r },
       fire: { x: OP.x + OP.w - r - 16, y: OP.y + OP.h - r - 20, r },
-      paw: { x: OP.x + OP.w - r - 16, y: OP.y + OP.h - r * 2.55, r: r * .56 },
       flight: { x: OP.x + 18, y: OP.y + 28, w: 112, h: 32 },
       cockpit: { x: OP.x + 18, y: OP.y + 66, w: 112, h: 32 },
       leave: { x: OP.x + OP.w - 112, y: OP.y + 28, w: 94, h: 32 },
@@ -228,6 +228,9 @@
     addBurst(u, v, '#fff9bf', 18); addBurst(u, v, '#ffcf55', 18);
     addBurst(u, v, '#ff5b78', 16); addBurst(u, v, '#9b7bff', 14); addBurst(u, v, '#74efff', 14);
   }
+  function addMissileExplosion(u, v) {
+    addBurst(u, v, '#fff3a0', 12); addBurst(u, v, '#ff5148', 16); addBurst(u, v, '#d91f3d', 12);
+  }
   function spawnRock() { asteroids.push({ u: rnd(.08, .92), z: 0, speed: rnd(.2, .34) + wave * .008, size: rnd(13, 23), hp: 1 + (wave > 2 && Math.random() < .35 ? 1 : 0), seed: Math.random() * 1000, rot: rnd(0, 6), spin: rnd(-1.2, 1.2), hit: 0 }) }
   function spawnShip() { saucers.push({ u: rnd(.12, .88), z: .02, speed: rnd(.22, .34) + wave * .004, vx: rnd(-.5, .5) || .3, phase: rnd(0, 6), fire: rnd(.9, 1.7), hp: 2, emp: 0, retreat: false }) }
   function fire() {
@@ -257,6 +260,10 @@
     if (pad) { if (Math.abs(pad.axes?.[0] || 0) > .18) dx = pad.axes[0]; if (Math.abs(pad.axes?.[1] || 0) > .18) dy = pad.axes[1]; firing ||= !!pad.buttons?.[0]?.pressed }
     if (joystick) { dx = joystick.x; dy = joystick.y }
     controlVector = { x: dx, y: dy };
+    if (view === 'cockpit' && (joystickPointer !== null || held.has('a') || held.has('d') || held.has('ArrowLeft') || held.has('ArrowRight'))) {
+      const bank = Math.abs(dx) < .08 ? 0 : Math.sign(dx) * (Math.abs(dx) - .08) / .92;
+      cockpitTiltTarget = clamp(bank * .8, -.62, .62);
+    }
     const coast = Math.abs(dy) < .12 ? .2 : 0;
     player.cruise = clamp(player.cruise - dy * 1.15 * dt - coast * dt, .2, 2.5);
     if (view === 'flight') {
@@ -304,6 +311,11 @@
       }
       for (const s of saucers) if (s.hp > 0 && Math.abs(bScreenU - screenU(s.u)) < .055 + s.z * .035 && Math.abs(b.v - (.12 + s.z * .5)) < .055 + s.z * .035) {
         s.hp -= b.damage; b.v = -1; if (s.hp <= 0) { score += 1000; addSaucerExplosion(s.u, .12 + s.z * .5) } break;
+      }
+      if (b.v >= 0) for (const missile of enemyShots) {
+        if (Math.abs(bScreenU - screenU(missile.u)) < .018 + missile.z * .018 && Math.abs(b.v - missile.v) < .018 + missile.z * .018) {
+          addMissileExplosion(missile.u, missile.v); missile.v = 2; b.v = -1; break;
+        }
       }
     }
     while (extraShipsEarned < EXTRA_SHIP_SCORES.length && score >= EXTRA_SHIP_SCORES[extraShipsEarned]) {
@@ -405,13 +417,6 @@
     circle(c, s.x + jx, s.y + jy, s.r * .34, 'rgba(107,199,238,.78)', '#e1f7ff', 2);
     circle(c, ctl.fire.x, ctl.fire.y, ctl.fire.r, firing || fireFlash > 0 ? 'rgba(255,99,86,.96)' : 'rgba(171,54,64,.72)', '#ffe2d6', 3);
     text(c, 'FIRE', ctl.fire.x, ctl.fire.y, 13 * scale, '#fff', 'center', 800);
-    circle(c, ctl.paw.x, ctl.paw.y, ctl.paw.r, 'rgba(42,49,73,.88)', '#e5d7ff', 2);
-    drawPaw(c, ctl.paw.x, ctl.paw.y, ctl.paw.r * .55, WEAPONS[weapon].color);
-    text(c, WEAPONS[weapon].name, ctl.fire.x, ctl.fire.y - ctl.fire.r - 18 * scale, 10 * scale, WEAPONS[weapon].color);
-  }
-  function drawPaw(c, x, y, r, col) {
-    circle(c, x, y + r * .35, r * .43, col);
-    [[-.62, -.45], [-.22, -.72], [.25, -.72], [.65, -.42]].forEach(([dx, dy]) => circle(c, x + dx * r, y + dy * r, r * .25, col));
   }
   function drawWelcome(c, sg, B, scale, ctl) {
     const sweep = (Math.sin(performance.now() * .0013) + 1) / 2, compact = B.h < 560;
@@ -442,7 +447,7 @@
     if (hasContinue()) text(c, `Saved run · Wave ${saved.wave} · Score ${saved.score}`, B.x + B.w / 2, cont.y + cont.h + 20, 11 * scale, '#b9cce3');
     else {
       text(c, 'Move: stick / WASD / arrows · Fire: hold', B.x + B.w / 2, cont.y + cont.h + 15, 10 * scale, '#b9cce3');
-      text(c, 'Paw / Q weapon · P pause · Esc exit', B.x + B.w / 2, cont.y + cont.h + 32, 10 * scale, '#b9cce3');
+      text(c, 'WASD / arrows move · Space fire · P pause · Esc exit', B.x + B.w / 2, cont.y + cont.h + 32, 10 * scale, '#b9cce3');
     }
   }
   function viewBox(index, x, y, w, h) { return { id: index === 0 ? 'view-flight' : 'view-cockpit', x, y, w, h } }
@@ -488,7 +493,6 @@
       const restart = { x: B.x + B.w * .29, y: B.y + B.h * .55, w: B.w * .42, h: 40 * clamp(W / 900, .72, 1) };
       if (hitBox(x, y, restart)) begin(true); return true;
     }
-    if (hitBox(x, y, ctl.paw)) { weapon = (weapon + 1) % WEAPONS.length; return true }
     return false;
   }
   function pointerDown(x, y, W, OP, sep, pointerId = 0, pointerType = 'mouse') {
@@ -497,7 +501,11 @@
     if (screen === 'play') {
       const ctl = controls(OP, W);
       if (Math.hypot(x - ctl.stick.x, y - ctl.stick.y) <= ctl.stick.r * 1.35) { joystickPointer = pointerId; joystick = { x: 0, y: 0 }; return true }
-      if (Math.hypot(x - ctl.fire.x, y - ctl.fire.y) <= ctl.fire.r * 1.4) { startFirePointer(pointerId); return true }
+      if (Math.hypot(x - ctl.fire.x, y - ctl.fire.y) <= ctl.fire.r * 1.4) {
+        startFirePointer(pointerId);
+        if (view === 'cockpit' && pointerType !== 'mouse') { fireAimPointer = pointerId; updateTouchAim(x, y, OP, W) }
+        return true;
+      }
       if (view === 'cockpit') {
         aim = { u: clamp((x - OP.x) / OP.w, .04, .96), v: clamp((y - OP.y) / OP.h, .12, .78) };
         if (pointerType === 'mouse') cockpitTiltTarget = clamp((aim.u - .5) * .9, -.45, .45);
@@ -509,9 +517,10 @@
     return true;
   }
   function pointerMove(x, y, pointerId = 0, pointerType = 'mouse') {
+    if (active && screen === 'play' && view === 'cockpit' && pointerId === fireAimPointer && layout) updateTouchAim(x, y, layout.OP, layout.W);
     if (active && screen === 'play' && view === 'cockpit' && pointerType === 'mouse' && layout) {
       const { OP, W } = layout, ctl = controls(OP, W);
-      const onControl = hitBox(x, y, ctl.flight) || hitBox(x, y, ctl.cockpit) || hitBox(x, y, ctl.pause) || hitBox(x, y, ctl.leave) || hitBox(x, y, ctl.paw) || Math.hypot(x - ctl.fire.x, y - ctl.fire.y) < ctl.fire.r * 1.4;
+      const onControl = hitBox(x, y, ctl.flight) || hitBox(x, y, ctl.cockpit) || hitBox(x, y, ctl.pause) || hitBox(x, y, ctl.leave) || Math.hypot(x - ctl.fire.x, y - ctl.fire.y) < ctl.fire.r * 1.4;
       if (!onControl && x >= OP.x && x <= OP.x + OP.w && y >= OP.y && y <= OP.y + OP.h) {
         aim = { u: clamp((x - OP.x) / OP.w, .04, .96), v: clamp((y - OP.y) / OP.h, .12, .78) };
         cockpitTiltTarget = clamp((aim.u - .5) * .9, -.45, .45);
@@ -521,8 +530,13 @@
     const s = controls(layout.OP, layout.W).stick, dx = x - s.x, dy = y - s.y, mag = Math.hypot(dx, dy) || 1, lim = s.r * .72;
     joystick = { x: clamp(dx / lim, -1, 1), y: clamp(dy / lim, -1, 1) };
   }
+  function updateTouchAim(x, y, OP, W) {
+    const fireControl = controls(OP, W).fire, dx = x - fireControl.x, dy = y - fireControl.y;
+    aim = { u: clamp(.5 + dx / fireControl.r * .48, .04, .96), v: clamp(.45 + dy / fireControl.r * .34, .12, .78) };
+  }
   function pointerUp(pointerId = 0) {
-    if (pointerId === joystickPointer) { joystickPointer = null; joystick = null }
+    if (pointerId === joystickPointer) { joystickPointer = null; joystick = null; if (view === 'cockpit') cockpitTiltTarget = 0 }
+    if (pointerId === fireAimPointer) fireAimPointer = null;
     firePointers.delete(pointerId); firing = firePointers.size > 0 || fireKey;
   }
   function keyDown(key) {
@@ -531,12 +545,15 @@
     if (key === 'Escape') { if (screen === 'play' || screen === 'paused') togglePause(); else exit(); return true }
     if (key === ' ' || key === 'Enter') { if (screen === 'welcome') begin(true); else if (screen === 'play' && key === ' ') { fireKey = true; firing = true; fireFlash = .14; if (shotTimer <= 0) { fire(); shotTimer = WEAPONS[weapon].cooldown } } else if (screen === 'paused') togglePause(); return true }
     if (key === 'p' || key === 'P') { togglePause(); return true }
-    if (key === 'q' || key === 'Q') { weapon = (weapon + 1) % WEAPONS.length; return true }
     if (key === 'c' || key === 'C') { view = 'cockpit'; player.u = .5; aim = { u: .5, v: .43 }; return true }
     if (key === 'f' || key === 'F') { view = 'flight'; player.u = .5; player.v = .82; player.vx = player.vy = 0; return true }
     if (screen === 'play') held.add(key.length === 1 ? key.toLowerCase() : key);
     return screen !== 'welcome';
   }
-  function keyUp(key) { held.delete(key.length === 1 ? key.toLowerCase() : key); if (key === ' ') { fireKey = false; firing = firePointers.size > 0 } }
+  function keyUp(key) {
+    held.delete(key.length === 1 ? key.toLowerCase() : key);
+    if (view === 'cockpit' && ['a', 'A', 'd', 'D', 'ArrowLeft', 'ArrowRight'].includes(key) && joystickPointer === null) cockpitTiltTarget = 0;
+    if (key === ' ') { fireKey = false; firing = firePointers.size > 0 }
+  }
   window.SpaceCockpit = { isActive: () => active, enter, exit, update, draw, drawForeground, pointerDown, pointerMove, pointerUp, keyDown, keyUp, getScreen: () => screen };
 })();
