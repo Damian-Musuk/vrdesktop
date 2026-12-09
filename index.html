@@ -476,9 +476,9 @@
       // icons
       c.save(); c.translate(ox(.75, sg), 0); c.shadowColor = 'rgba(0,0,0,.7)'; c.shadowBlur = 8;
       const ic = (r, e, l, hot) => {
-        const center = r.x + r.w / 2, labelCenter = center + (compactLayout(W) ? visualCenterOffset(c, e, 54) : 0);
+        const center = r.x + r.w / 2, emojiShift = compactLayout(W) ? Math.max(-6, Math.min(6, visualCenterOffset(c, e, 54))) : 0;
         c.save(); c.shadowBlur = 0; if (hot) rr(c, r, 14, 'rgba(255,255,255,.22)', 'rgba(255,255,255,.4)'); c.restore();
-        tx(c, e, center, r.y + 44, 54, '#fff'); tx(c, l, labelCenter, r.y + 90, 17, '#fff');
+        tx(c, e, center - emojiShift, r.y + 44, 54, '#fff'); tx(c, l, center, r.y + 90, 17, '#fff');
       };
       ICONS.forEach((o, i) => ic(UI['i' + i], o[0], o[1], hover == 'i' + i || win == o[2]));
       ic(UI.trash, '🗑️', 'Trash', hover == 'trash');
