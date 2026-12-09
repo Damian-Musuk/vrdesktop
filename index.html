@@ -111,12 +111,22 @@
     const moveBackground = (c, d, s) => c.translate(backgroundX(d, s), backgroundY(d));
 
     function tx(c, s, x, y, sz, col, al = 'center', wt = 500, mw) { c.font = `${wt} ${sz}px system-ui,Segoe UI,sans-serif`; c.textAlign = al; c.textBaseline = 'middle'; c.fillStyle = col; if (mw) c.fillText(s, x, y, mw); else c.fillText(s, x, y) }
-    function visualCenterOffset(c, s, sz) {
-      c.save(); c.font = `500 ${sz}px system-ui,Segoe UI,sans-serif`; c.textAlign = 'center';
-      const m = c.measureText(s); c.restore();
-      return Number.isFinite(m.actualBoundingBoxLeft) && Number.isFinite(m.actualBoundingBoxRight)
-        ? (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2 : 0;
+    // Emoji glyph placement in canvas is unreliable on iOS Safari (drawn offset from textAlign center),
+    // so render each emoji once, crop to its real pixel bounds, and draw that centered.
+    const EMOJI_CACHE = {};
+    function emojiSprite(s, sz) {
+      const key = s + sz; if (EMOJI_CACHE[key]) return EMOJI_CACHE[key];
+      const k = 3, n = sz * k * 2 | 0, o = document.createElement('canvas'); o.width = o.height = n;
+      const g = o.getContext('2d', { willReadFrequently: true });
+      g.font = `500 ${sz * k}px system-ui,Segoe UI,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(s, n / 2, n / 2);
+      const d = g.getImageData(0, 0, n, n).data; let x0 = n, y0 = n, x1 = -1, y1 = -1;
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (d[(y * n + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y }
+      if (x1 < 0) return EMOJI_CACHE[key] = { img: o, w: n / k, h: n / k };
+      const w = x1 - x0 + 1, h = y1 - y0 + 1, img = document.createElement('canvas'); img.width = w; img.height = h;
+      img.getContext('2d').drawImage(o, x0, y0, w, h, 0, 0, w, h);
+      return EMOJI_CACHE[key] = { img, w: w / k, h: h / k };
     }
+    function emoji(c, s, x, y, sz) { const e = emojiSprite(s, sz); c.drawImage(e.img, x - e.w / 2, y - e.h / 2, e.w, e.h) }
     function tx3D(c, s, x, y, sz, wt, mw) {
       c.save();
       for (let depth = 5; depth > 0; depth--) tx(c, s, x + depth, y + depth, sz, 'rgba(8,18,24,.75)', 'center', wt, mw);
@@ -476,9 +486,9 @@
       // icons
       c.save(); c.translate(ox(.75, sg), 0); c.shadowColor = 'rgba(0,0,0,.7)'; c.shadowBlur = 8;
       const ic = (r, e, l, hot) => {
-        const center = r.x + r.w / 2, emojiShift = compactLayout(W) ? Math.max(-6, Math.min(6, visualCenterOffset(c, e, 54))) : 0;
+        const center = r.x + r.w / 2;
         c.save(); c.shadowBlur = 0; if (hot) rr(c, r, 14, 'rgba(255,255,255,.22)', 'rgba(255,255,255,.4)'); c.restore();
-        tx(c, e, center - emojiShift, r.y + 44, 54, '#fff'); tx(c, l, center, r.y + 90, 17, '#fff');
+        emoji(c, e, center, r.y + 44, 54); tx(c, l, center, r.y + 90, 17, '#fff');
       };
       ICONS.forEach((o, i) => ic(UI['i' + i], o[0], o[1], hover == 'i' + i || win == o[2]));
       ic(UI.trash, '🗑️', 'Trash', hover == 'trash');
