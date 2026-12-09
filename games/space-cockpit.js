@@ -11,8 +11,11 @@
   const stars = Array.from({ length: 230 }, (_, i) => ({ u: ((i * 7919) % 997) / 997, v: ((i * 3571 + 17) % 991) / 991, z: .05 + (i % 20) / 20, r: .35 + (i % 5) * .42 }));
   const STAR_DEPTH = 1000;
   const cockpitStars = Array.from({ length: 400 }, () => ({ x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, z: 1 + Math.random() * (STAR_DEPTH - 1) }));
+  const titleImage = new Image(); titleImage.src = 'games/image.jpeg';
+  const EXTRA_SHIP_SCORES = [10000, 30000, 60000, 100000];
   let active = false, screen = 'welcome', view = 'flight', score = 0, lives = 3, wave = 1, weapon = 0;
   let asteroids = [], saucers = [], shots = [], enemyShots = [], particles = [];
+  let extraShipsEarned = 0, bonusShipTimer = 0, hitTimer = 0, gameoverTime = 0;
   let player = { u: .5, v: .82, vx: 0, vy: 0, cruise: .2, thrust: 0 }, aim = { u: .5, v: .43 };
   let cockpitTilt = 0, cockpitTiltTarget = 0;
   let held = new Set(), joystick = null, controlVector = { x: 0, y: 0 }, joystickPointer = null, firePointers = new Set(), fireKey = false, firing = false;
@@ -23,6 +26,7 @@
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const rnd = (a, b) => a + Math.random() * (b - a);
+  const visualNow = () => screen === 'gameover' ? gameoverTime * 1000 : performance.now();
   // z=0 is behind the frame; larger z approaches and passes the viewer.
   const shift = (z, sg, sep) => (.5 - z) * sg * sep * 1.22;
   const wrap01 = u => ((u % 1) + 1) % 1;
@@ -35,9 +39,10 @@
   };
   function begin(fresh) {
     if (!fresh && hasContinue()) {
-      score = saved.score; lives = clamp(saved.lives || 3, 1, 3); wave = Math.max(1, saved.wave || 1);
+      score = saved.score; lives = clamp(saved.lives || 3, 1, 99); wave = Math.max(1, saved.wave || 1);
       view = saved.view === 'cockpit' ? 'cockpit' : 'flight'; weapon = clamp(saved.weapon || 0, 0, WEAPONS.length - 1);
     } else { score = 0; lives = 3; wave = 1; weapon = view === 'cockpit' ? 1 : 0; view = view === 'cockpit' ? 'cockpit' : 'flight' }
+    extraShipsEarned = EXTRA_SHIP_SCORES.filter(points => score >= points).length; bonusShipTimer = 0; hitTimer = 0; gameoverTime = 0;
     asteroids = []; saucers = []; shots = []; enemyShots = []; particles = [];
     player = { u: .5, v: .82, vx: 0, vy: 0, cruise: .2, thrust: 0 }; aim = { u: .5, v: .43 }; cockpitTilt = cockpitTiltTarget = 0; travelSpeed = 1;
     spawnAsteroid = .2; spawnSaucer = 2.8; shotTimer = 0; empTimer = 0; fireFlash = 0; saveTimer = 0;
@@ -82,7 +87,12 @@
   }
   function drawBackground(c, sg, W, OP, sep) {
     if (view === 'cockpit') {
-      c.fillStyle = '#02040a'; c.fillRect(OP.x, OP.y, OP.w, OP.h);
+      const cockpitBg = c.createLinearGradient(0, OP.y, 0, OP.y + OP.h);
+      cockpitBg.addColorStop(0, '#101831'); cockpitBg.addColorStop(.5, '#090f22'); cockpitBg.addColorStop(1, '#171124');
+      c.fillStyle = cockpitBg; c.fillRect(OP.x, OP.y, OP.w, OP.h);
+      const cockpitGlow = c.createRadialGradient(OP.x + OP.w * .52, OP.y + OP.h * .38, 3, OP.x + OP.w * .52, OP.y + OP.h * .38, OP.w * .72);
+      cockpitGlow.addColorStop(0, 'rgba(54,77,135,.22)'); cockpitGlow.addColorStop(1, 'rgba(10,14,30,0)');
+      c.fillStyle = cockpitGlow; c.fillRect(OP.x, OP.y, OP.w, OP.h);
       c.save(); c.beginPath(); c.rect(OP.x, OP.y, OP.w, OP.h); c.clip();
       const centerX = OP.x + OP.w * (.5 - (player.u - .5) * .35), centerY = OP.y + OP.h * .5, scale = clamp(W / 900, .72, 1);
       for (const star of cockpitStars) {
@@ -90,7 +100,7 @@
         const x = centerX + star.x * OP.w * factor * .5 + shift(progress, sg, sep);
         const y = centerY + star.y * OP.h * factor * .5;
         if (x < OP.x || x > OP.x + OP.w || y < OP.y || y > OP.y + OP.h) continue;
-        const size = Math.max(.5, progress * 3.5) * scale, brightness = Math.floor(progress * 255);
+        const size = Math.max(.8, progress * 3.5) * scale, brightness = 72 + Math.floor(progress * 183);
         c.fillStyle = `rgb(${brightness},${brightness},${brightness})`; c.fillRect(x, y, size, size);
       }
       c.restore();
@@ -125,7 +135,14 @@
   function advanceCockpitStars(dt) {
     for (const star of cockpitStars) {
       star.z -= 900 * dt * travelSpeed * .65;
-      if (star.z <= 1) { star.x = rnd(-1, 1); star.y = rnd(-1, 1); star.z = STAR_DEPTH }
+      let leftView = false;
+      if (layout?.OP && star.z > 1) {
+        const { OP } = layout, factor = STAR_DEPTH / star.z;
+        const x = OP.x + OP.w * (.5 - (player.u - .5) * .35) + star.x * OP.w * factor * .5;
+        const y = OP.y + OP.h * .5 + star.y * OP.h * factor * .5;
+        leftView = x < OP.x || x > OP.x + OP.w || y < OP.y || y > OP.y + OP.h;
+      }
+      if (star.z <= 1 || leftView) { star.x = rnd(-1, 1); star.y = rnd(-1, 1); star.z = STAR_DEPTH }
     }
   }
   function asteroidPoint(seed, i, n) {
@@ -140,7 +157,7 @@
   }
   function drawShip(c, x, y, size, thrust = 0, bank = 0, heightScale = 1) {
     c.save(); c.translate(x, y); c.rotate(bank * .65); c.scale(1, heightScale * (1 - Math.abs(bank) * .28));
-    const flicker = .82 + Math.sin(performance.now() / 54) * .18, glow = clamp(thrust, .18, 1) * flicker;
+    const flicker = .82 + Math.sin(visualNow() / 54) * .18, glow = clamp(thrust, .18, 1) * flicker;
     if (glow > .2) {
       c.save(); c.globalAlpha = glow; c.shadowColor = '#55cfff'; c.shadowBlur = size * .35;
       for (const ex of [-.58, 0, .58]) {
@@ -172,6 +189,23 @@
     c.fillStyle = glass; c.beginPath(); c.ellipse(0,-size*.2,size*.12,size*.19,0,0,Math.PI*2); c.fill(); c.strokeStyle='#d4fbff'; c.lineWidth=size*.018; c.stroke();
     for (const ex of [-.58,0,.58]) { c.fillStyle='#1a2c38'; c.beginPath(); c.roundRect(ex*size-size*.11,size*.31,size*.22,size*.17,size*.05); c.fill(); circle(c,ex*size,size*.38,size*.066,glow>.2?'#68ddff':'#617b89','#c2f5ff',size*.014) }
     c.fillStyle='rgba(255,170,76,.84)'; c.fillRect(-size*.03,-size*.5,size*.06,size*.22);
+    if (hitTimer > 0) {
+      const phase = visualNow() / 70, intensity = clamp(hitTimer / .85, 0, 1);
+      c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = intensity * (.65 + Math.sin(phase) * .25);
+      c.shadowColor = '#8beeff'; c.shadowBlur = size * .1;
+      for (let i = 0; i < 10; i++) {
+        const a = phase * (i % 2 ? .7 : 1) + i * 9.7;
+        const x0 = Math.sin(a) * .88, y0 = Math.cos(a * 1.31) * .42;
+        const x1 = Math.sin(a + 2.2) * .88, y1 = Math.cos(a * 1.31 + 2.4) * .42;
+        c.beginPath(); c.moveTo(x0 * size, y0 * size);
+        for (let j = 1; j <= 4; j++) {
+          const t = j / 5, jitter = Math.sin(a * 2 + j * 8.3) * .09;
+          c.lineTo((x0 + (x1 - x0) * t + jitter) * size, (y0 + (y1 - y0) * t - jitter * .7) * size);
+        }
+        c.lineTo(x1 * size, y1 * size); c.strokeStyle = i % 3 ? '#a8f5ff' : '#fff6ba'; c.lineWidth = size * (i % 3 ? .018 : .028); c.stroke();
+      }
+      c.restore();
+    }
     c.restore();
   }
   function drawSaucer(c, s, x, y, size, t) {
@@ -188,10 +222,14 @@
     c.shadowBlur = 0; circle(c, x - r * .32, y - r * .34, Math.max(1, r * .16), 'rgba(255,255,255,.9)'); c.restore();
   }
   function addBurst(u, v, color, count = 12) {
-    for (let i = 0; i < count; i++) { const a = Math.PI * 2 * i / count, sp = rnd(.08, .3); particles.push({ u, v, du: Math.cos(a) * sp, dv: Math.sin(a) * sp, life: rnd(.25, .6), max: .6, color }) }
+    for (let i = 0; i < count; i++) { const a = Math.PI * 2 * i / count + rnd(-.08, .08), sp = rnd(.08, .3); particles.push({ u, v, du: Math.cos(a) * sp, dv: Math.sin(a) * sp, life: rnd(.25, .6), max: .6, size: rnd(2, 5), color }) }
+  }
+  function addSaucerExplosion(u, v) {
+    addBurst(u, v, '#fff9bf', 18); addBurst(u, v, '#ffcf55', 18);
+    addBurst(u, v, '#ff5b78', 16); addBurst(u, v, '#9b7bff', 14); addBurst(u, v, '#74efff', 14);
   }
   function spawnRock() { asteroids.push({ u: rnd(.08, .92), z: 0, speed: rnd(.2, .34) + wave * .008, size: rnd(13, 23), hp: 1 + (wave > 2 && Math.random() < .35 ? 1 : 0), seed: Math.random() * 1000, rot: rnd(0, 6), spin: rnd(-1.2, 1.2), hit: 0 }) }
-  function spawnShip() { saucers.push({ u: rnd(.12, .88), z: .02, speed: rnd(.22, .34) + wave * .004, vx: rnd(-.5, .5) || .3, phase: rnd(0, 6), fire: rnd(1.2, 2.5), hp: 2, emp: 0 }) }
+  function spawnShip() { saucers.push({ u: rnd(.12, .88), z: .02, speed: rnd(.22, .34) + wave * .004, vx: rnd(-.5, .5) || .3, phase: rnd(0, 6), fire: rnd(.9, 1.7), hp: 2, emp: 0, retreat: false }) }
   function fire() {
     fireFlash = .14;
     const w = WEAPONS[weapon];
@@ -209,7 +247,9 @@
     dt = Math.min(.04, Math.max(0, dt));
     cockpitTilt += (cockpitTiltTarget - cockpitTilt) * Math.min(1, dt * 7);
     if (screen === 'welcome') { travelSpeed = .38 + Math.sin(now * .0007) * .12; advanceStars(dt); return }
+    if (screen === 'gameover') { travelSpeed = 0; return }
     if (screen !== 'play') { travelSpeed = .08; advanceStars(dt); return }
+    hitTimer = Math.max(0, hitTimer - dt); bonusShipTimer = Math.max(0, bonusShipTimer - dt);
     const pad = navigator.getGamepads?.()?.[0];
     let dx = (held.has('ArrowRight') || held.has('d') ? 1 : 0) - (held.has('ArrowLeft') || held.has('a') ? 1 : 0);
     let dy = (held.has('ArrowDown') || held.has('s') ? 1 : 0) - (held.has('ArrowUp') || held.has('w') ? 1 : 0);
@@ -241,11 +281,13 @@
     spawnSaucer -= dt; if (spawnSaucer <= 0 && saucers.length < 3) { spawnShip(); spawnSaucer = rnd(3.5, 6) }
     for (const a of asteroids) { a.z += a.speed * dt * travelSpeed; a.hit = Math.max(0, a.hit - dt) }
     for (const s of saucers) {
-      s.z += s.speed * dt * travelSpeed; s.u += s.vx * dt * (1 + s.z * .7) + Math.sin(now * .001 + s.phase) * dt * .08;
+      if (s.retreat) s.z = Math.max(0, s.z - dt * (.48 + Math.min(travelSpeed, 3) * .08));
+      else s.z = Math.min(1.1, s.z + s.speed * dt * travelSpeed);
+      s.u += s.vx * dt * (1 + s.z * .7) + Math.sin(now * .001 + s.phase) * dt * .08;
       if (s.u < .05 || s.u > .95) s.vx *= -1; s.u = clamp(s.u, .05, .95); s.fire -= dt; s.emp = Math.max(0, s.emp - dt);
-      if (s.fire <= 0 && s.emp <= 0) {
+      if (!s.retreat && s.fire <= 0 && s.emp <= 0) {
         const sv = .12 + s.z * .56, targetU = view === 'cockpit' ? wrap01(player.u) : player.u, targetV = view === 'cockpit' ? .84 : player.v, du = targetU - s.u, dv = targetV - sv, mag = Math.hypot(du, dv) || 1;
-        enemyShots.push({ u: s.u, v: sv, z: s.z, du: du / mag * .36, dv: dv / mag * .36, speed: .85 }); s.fire = rnd(1.3, 2.3);
+        enemyShots.push({ u: s.u, v: sv, z: s.z, du: du / mag * .36, dv: dv / mag * .36, speed: .85 }); s.retreat = true;
       }
     }
     for (const b of shots) {
@@ -261,11 +303,14 @@
         a.hp -= b.damage; a.hit = .12; b.v = -1; if (a.hp <= 0) { score += 100; addBurst(a.u, .06 + a.z * .82, '#ffcb74', 10) } break;
       }
       for (const s of saucers) if (s.hp > 0 && Math.abs(bScreenU - screenU(s.u)) < .055 + s.z * .035 && Math.abs(b.v - (.12 + s.z * .5)) < .055 + s.z * .035) {
-        s.hp -= b.damage; b.v = -1; if (s.hp <= 0) { score += 300; addBurst(s.u, .12 + s.z * .5, '#ff6688', 16) } break;
+        s.hp -= b.damage; b.v = -1; if (s.hp <= 0) { score += 1000; addSaucerExplosion(s.u, .12 + s.z * .5) } break;
       }
     }
+    while (extraShipsEarned < EXTRA_SHIP_SCORES.length && score >= EXTRA_SHIP_SCORES[extraShipsEarned]) {
+      lives++; extraShipsEarned++; bonusShipTimer = 2.2;
+    }
     asteroids = asteroids.filter(a => a.hp > 0 && a.z < 1.38);
-    saucers = saucers.filter(s => s.hp > 0 && s.z < 1.15);
+    saucers = saucers.filter(s => s.hp > 0 && (s.retreat ? s.z > .015 : s.z < 1.15));
     shots = shots.filter(b => b.v > -.1 && b.v < 1.15 && b.u > -.1 && b.u < 1.1); enemyShots = enemyShots.filter(b => b.v < 1.38 && b.u > -.1 && b.u < 1.1);
     const targetU = view === 'cockpit' ? .5 : player.u, targetV = view === 'cockpit' ? .84 : player.v;
     for (const a of asteroids) if (a.z > .82 && Math.abs(screenU(a.u) - targetU) < .055 + a.z * .035 && Math.abs((.06 + a.z * .82) - targetV) < .075) { a.hp = 0; loseLife(); break }
@@ -274,21 +319,26 @@
     saveTimer += dt; if (saveTimer > 4) { save(); saveTimer = 0 }
   }
   function loseLife() {
-    lives--; addBurst(player.u, player.v, '#8beaff', 18); player.u = .5; player.v = .82;
-    if (lives <= 0) { screen = 'gameover'; save(); saved = { version: 1, score, lives: 3, wave, view, weapon }; try { localStorage.setItem(SAVE_KEY, JSON.stringify(saved)) } catch { } }
+    lives--; hitTimer = .85; addBurst(player.u, player.v, '#8beaff', 18);
+    if (view === 'cockpit') { player.u = .5; player.v = .82 }
+    else { player.vx = 0; player.vy = 0 }
+    if (lives <= 0) { screen = 'gameover'; gameoverTime = performance.now() / 1000; save(); saved = { version: 1, score, lives: 3, wave, view, weapon }; try { localStorage.setItem(SAVE_KEY, JSON.stringify(saved)) } catch { } }
   }
   function draw(c, sg, W, OP, sep = 34) {
     if (!active || !layout) layout = { W, OP, sep };
     else layout = { W, OP, sep };
     drawBackground(c, sg, W, OP, sep);
-    const B = bounds(OP), scale = clamp(W / 900, .72, 1), tick = performance.now() / 1000;
+    const B = bounds(OP), scale = clamp(W / 900, .72, 1), tick = visualNow() / 1000;
     if (screen === 'welcome') { drawWelcome(c, sg, B, scale, controls(OP, W)); return }
     const hudY = OP.y + 160;
     text(c, `SCORE  ${String(score).padStart(6, '0')}`, OP.x + OP.w / 2, hudY, 18 * scale, '#d7efff');
-    text(c, `WAVE ${wave}   ♥ ${lives}`, OP.x + 18, hudY + 26 * scale, 14 * scale, '#ffcfb8', 'left');
+    text(c, `WAVE ${wave}   SHIPS ${lives}`, OP.x + 18, hudY + 26 * scale, 14 * scale, '#ffcfb8', 'left');
+    const nextShipScore = EXTRA_SHIP_SCORES[extraShipsEarned];
+    if (nextShipScore) text(c, `NEXT SHIP ${nextShipScore.toLocaleString()}`, OP.x + 18, hudY + 45 * scale, 10 * scale, '#ffe37a', 'left');
     const warp = player.cruise / .2, maxWarp = player.cruise >= 2.5;
     text(c, `WARP ${warp.toFixed(1)}`, OP.x + OP.w - 18, hudY + 26 * scale, 14 * scale, maxWarp ? '#ffd36a' : '#d7efff', 'right');
     if (maxWarp) text(c, 'MAX WARP!', OP.x + OP.w - 18, hudY + 44 * scale, 10 * scale, '#ffd36a', 'right', 800);
+    if (bonusShipTimer > 0) text(c, 'NEW SHIP!', OP.x + OP.w / 2, hudY + 48 * scale, 13 * scale, '#ffe37a', 'center', 800);
     const ctl = controls(OP, W);
     for (const a of asteroids) {
       const z = a.z, x = OP.x + screenU(a.u) * OP.w + shift(z, sg, sep), y = OP.y + OP.h * (.06 + z * .82), r = a.size * (.28 + Math.pow(z, 1.55) * 2.85) * scale;
@@ -306,7 +356,7 @@
       circle(c, x, y, r, b.color, 'rgba(255,255,255,.85)', Math.max(1, r * .12)); c.shadowBlur = 0;
     }
     for (const b of enemyShots) { const z = b.z, x = OP.x + screenU(b.u) * OP.w + shift(z, sg, sep), y = OP.y + b.v * OP.h, r = (3 + z * 8.5) * scale; drawMissileOrb(c, x, y, r, z) }
-    for (const p of particles) { const x = OP.x + screenU(p.u) * OP.w + shift(.75, sg, sep), y = OP.y + p.v * OP.h; c.globalAlpha = clamp(p.life / p.max, 0, 1); circle(c, x, y, 3 * scale, p.color); c.globalAlpha = 1 }
+    for (const p of particles) { const x = OP.x + screenU(p.u) * OP.w + shift(.75, sg, sep), y = OP.y + p.v * OP.h; c.globalAlpha = clamp(p.life / p.max, 0, 1); circle(c, x, y, (p.size || 3) * scale, p.color); c.globalAlpha = 1 }
 
     const shipDepth = clamp(1.12 - (.82 - player.v) * 1.15, .58, 1.12);
     const px = OP.x + player.u * OP.w + shift(view === 'flight' ? shipDepth : 1.22, sg, sep), py = OP.y + (view === 'cockpit' ? .78 : player.v) * OP.h;
@@ -364,25 +414,30 @@
     [[-.62, -.45], [-.22, -.72], [.25, -.72], [.65, -.42]].forEach(([dx, dy]) => circle(c, x + dx * r, y + dy * r, r * .25, col));
   }
   function drawWelcome(c, sg, B, scale, ctl) {
-    const t = performance.now() * .001, sweep = (Math.sin(t * 1.3) + 1) / 2;
+    const sweep = (Math.sin(performance.now() * .0013) + 1) / 2, compact = B.h < 560;
     button(c, ctl.leave, '×', false, 20 * scale);
     rounded(c, B.x + B.w * .06, B.y + B.h * .16, B.w * .88, B.h * .68, 22, 'rgba(6,14,29,.86)', 'rgba(151,210,255,.8)');
-    c.save(); c.globalAlpha = .88; c.strokeStyle = `rgba(98,221,255,${.25 + sweep * .5})`; c.lineWidth = 2 * scale;
-    c.beginPath(); c.ellipse(B.x + B.w / 2, B.y + B.h * .195, B.w * (.24 + sweep * .035), B.h * .075, 0, Math.PI * 1.05, Math.PI * 1.95); c.stroke(); c.restore();
-    drawAsteroid(c, { seed: 4, rot: t * .25, spin: .25, hit: 0 }, B.x + B.w * (.18 + .025 * Math.sin(t)), B.y + B.h * .21, 13 * scale, t);
-    drawAsteroid(c, { seed: 11, rot: -t * .3, spin: -.3, hit: 0 }, B.x + B.w * .82, B.y + B.h * (.23 + .025 * Math.cos(t)), 10 * scale, t);
-    drawSaucer(c, {}, B.x + B.w * (.76 + .08 * Math.sin(t * .8)), B.y + B.h * .18, 11 * scale, t);
-    drawShip(c, B.x + B.w * (.5 + .025 * Math.sin(t * .9)), B.y + B.h * .17, 39 * scale, .65 + sweep * .35);
-    c.save(); c.shadowColor = '#55dfff'; c.shadowBlur = 15 * scale;
-    text(c, 'SPACE COCKPIT', B.x + B.w / 2, B.y + B.h * .29, Math.min(36, 31 * scale), '#bcecff', 'center', 800);
+    const art = { x: B.x + B.w * .07, y: B.y + B.h * .17, w: B.w * .86, h: B.h * (compact ? .14 : .21) };
+    c.save(); c.beginPath(); c.roundRect(art.x, art.y, art.w, art.h, 14 * scale); c.clip();
+    if (titleImage.complete && titleImage.naturalWidth) {
+      const cover = Math.max(art.w / titleImage.naturalWidth, art.h / titleImage.naturalHeight), dw = titleImage.naturalWidth * cover, dh = titleImage.naturalHeight * cover;
+      c.drawImage(titleImage, art.x + (art.w - dw) / 2, art.y + (art.h - dh) / 2, dw, dh);
+    } else { c.fillStyle = '#071225'; c.fillRect(art.x, art.y, art.w, art.h) }
+    c.fillStyle = 'rgba(3,9,20,.22)'; c.fillRect(art.x, art.y, art.w, art.h);
+    const shade = c.createLinearGradient(0, art.y, 0, art.y + art.h); shade.addColorStop(0, 'rgba(3,9,20,.08)'); shade.addColorStop(1, 'rgba(3,9,20,.55)'); c.fillStyle = shade; c.fillRect(art.x, art.y, art.w, art.h);
     c.restore();
-    text(c, 'ASTEROIDS  ·  SAUCER ATTACK', B.x + B.w / 2, B.y + B.h * .355, 13 * scale, '#d8d7ed');
-    const gap = 10, w = (B.w * .7 - gap) / 2, h = 42 * scale, x = B.x + B.w * .15, y = B.y + B.h * .41;
+    c.save(); c.globalAlpha = .88; c.strokeStyle = `rgba(98,221,255,${.25 + sweep * .5})`; c.lineWidth = 2 * scale;
+    c.beginPath(); c.ellipse(B.x + B.w / 2, art.y + art.h * .12, B.w * (.24 + sweep * .035), B.h * .025, 0, Math.PI * 1.05, Math.PI * 1.95); c.stroke(); c.restore();
+    c.save(); c.shadowColor = '#55dfff'; c.shadowBlur = 15 * scale;
+    text(c, 'SPACE COCKPIT', B.x + B.w / 2, B.y + B.h * (compact ? .34 : .405), Math.min(36, 31 * scale), '#bcecff', 'center', 800);
+    c.restore();
+    text(c, 'ASTEROIDS  ·  SAUCER ATTACK', B.x + B.w / 2, B.y + B.h * (compact ? .385 : .45), 13 * scale, '#d8d7ed');
+    const gap = 10, w = (B.w * .7 - gap) / 2, h = (compact ? 34 : 42) * scale, x = B.x + B.w * .15, y = B.y + B.h * (compact ? .42 : .49);
     button(c, viewBox(0, x, y, w, h), 'FLIGHT', view === 'flight', 14 * scale);
     button(c, viewBox(1, x + w + gap, y, w, h), 'COCKPIT', view === 'cockpit', 14 * scale);
-    const big = { x: B.x + B.w * .17, y: y + h + 14, w: B.w * .66, h: 48 * scale };
+    const big = { x: B.x + B.w * .17, y: y + h + (compact ? 8 : 14), w: B.w * .66, h: (compact ? 40 : 48) * scale };
     button(c, big, 'NEW GAME', true, 17 * scale);
-    const cont = { x: big.x, y: big.y + big.h + 9, w: big.w, h: 42 * scale };
+    const cont = { x: big.x, y: big.y + big.h + (compact ? 6 : 9), w: big.w, h: (compact ? 34 : 42) * scale };
     button(c, cont, hasContinue() ? 'CONTINUE' : 'NO SAVED RUN', false, 16 * scale);
     if (hasContinue()) text(c, `Saved run · Wave ${saved.wave} · Score ${saved.score}`, B.x + B.w / 2, cont.y + cont.h + 20, 11 * scale, '#b9cce3');
     else {
