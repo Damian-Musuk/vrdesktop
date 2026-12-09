@@ -898,9 +898,11 @@
     cv.addEventListener('pointerdown', e => {
       place(e); buildUI(900 * A); const id = hit(activeSg);
       if (id == 'seek' || id == 'volume') { dragControl = id; updatePlayerControl(id) }
+      else if (id == 'motion') { } // handled on click: iOS only allows the motion permission prompt from a click/touchend gesture
       else if (!id && win) act('x');
       else act(id);
     });
+    cv.addEventListener('click', e => { place(e); buildUI(900 * A); if (hit(activeSg) == 'motion') act('motion') });
     addEventListener('keydown', e => {
       if (e.key == 'f' || e.key == 'F') fs();
       else if (e.key == 'Escape') { if (win == 'player' && video) video.pause(); win = null }
