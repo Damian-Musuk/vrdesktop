@@ -465,8 +465,9 @@
       // Record depth layer `d` with each hit region so hit() applies the exact same uox(d, sg) shift used when rendering
       const u = [], P = (id, x, y, w, h, d = .5) => u.push({ id, x, y, w, h, d });
       const compact = compactLayout(W), iconTop = compact ? 200 : 110;
-      ICONS.forEach((_, i) => P('i' + i, 95, iconTop + i * 120, 110, 105, .75));
-      P('trash', W - 205, compact ? 610 : 640, 110, 105, .75);
+      const iconX = compact ? 50 : 95;
+      ICONS.forEach((_, i) => P('i' + i, iconX, iconTop + i * 120, 110, 105, .75));
+      P('trash', W - (compact ? 160 : 205), compact ? 610 : 640, 110, 105, .75);
 
       const visibleModes = visibleModeIndexes(W);
       const modeGap = compact ? 4 : 10, modeW = compact ? (W - 24 - modeGap * (visibleModes.length - 1)) / visibleModes.length : 130;
@@ -586,7 +587,7 @@
         const center = r.x + r.w / 2;
         const bounds = { x: center - r.w * FS / 2, y: r.y, w: r.w * FS, h: r.h * FS };
         c.save(); c.shadowBlur = 0; if (hot) rr(c, bounds, 14 * FS, 'rgba(255,255,255,.22)', 'rgba(255,255,255,.4)'); c.restore();
-        emoji(c, e, center, r.y + 44 * FS, 68 * FS);
+        emoji(c, e, center, r.y + 44, 68);
         c.save(); c.shadowBlur = 0; c.font = `500 ${17 * FS}px system-ui,Segoe UI,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 4 * FS; c.strokeStyle = 'rgba(0,0,0,.55)'; c.strokeText(l, center, r.y + 90 * FS); c.restore();
         tx(c, l, center, r.y + 90 * FS, 17 * FS, '#fff');
       };
