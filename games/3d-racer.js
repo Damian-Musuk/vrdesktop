@@ -40,6 +40,23 @@
   function depthInv(p) { return Math.log(1 + p * (Math.exp(3.2) - 1)) / 3.2; }
   function depth(z) { return depthRaw(clamp(z, 0, 1)); }
 
+  // Stereoscopic horizontal offset: d < 0.5 recedes behind convergence, d > 0.5 comes closer to viewer
+  function stereoOffset(d, sg, sep) {
+    if (!sg || !sep) return 0;
+    return sg * (0.5 - d) * sep * 1.35;
+  }
+
+  // Map road depth z (0 = far horizon, 1 = near bottom) to stereoscopic depth d
+  function stereoDepthFromZ(z, zPlayer) {
+    const playerD = 0.56;
+    if (z <= zPlayer) {
+      const t = clamp(z / Math.max(0.001, zPlayer), 0, 1);
+      return 0.16 + (playerD - 0.16) * Math.pow(t, 1.25);
+    }
+    const t = clamp((z - zPlayer) / Math.max(0.001, 1 - zPlayer), 0, 1);
+    return playerD + t * 0.34;
+  }
+
   // Figure-8 curvature synchronized with race progress, straightening smoothly at crossroads
   function trackCurvature(prog) {
     const phase8 = ((prog % 1) + 1) % 1;
@@ -105,7 +122,6 @@
       rvr: -dir * (6.2 + impactSpeed * 4)
     };
 
-    // Spawn burst of fiery sparks, car shards, and initial smoke cloud at the impact point
     particles.length = 0;
     for (let i = 0; i < 42; i++) {
       const ang = Math.random() * Math.PI * 2;
@@ -155,7 +171,6 @@
     dt = Math.min(dt, 0.05);
     clock += dt;
 
-    // Update active crash particles (sparks, debris, smoke)
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.life -= dt;
@@ -250,7 +265,6 @@
       }
     }
 
-    // Light fender-rub feedback when passing close to rival cars on the main straight
     for (const ai of rivals) {
       let dz = ((ai.progress - raceProgress) % 1 + 1) % 1;
       if (dz > 0.5) dz -= 1;
@@ -284,11 +298,9 @@
   function car(c, x, y, w, h, color, player = false, bank = 0, label = '', boosting = false) {
     c.save(); c.translate(x, y); c.rotate(bank * 0.13);
 
-    // Ground contact shadow
     c.fillStyle = 'rgba(0,0,0,.44)';
     c.beginPath(); c.ellipse(0, h * 0.44, w * 0.56, h * 0.14, 0, 0, Math.PI * 2); c.fill();
 
-    // Boost exhaust flames
     if (boosting) {
       const flicker = 0.85 + Math.random() * 0.35;
       c.fillStyle = '#38e8ff';
@@ -303,17 +315,14 @@
       c.fill();
     }
 
-    // Wide rear tires tucked under fenders
     c.fillStyle = '#151821';
     c.beginPath(); c.roundRect(-w * 0.49, h * 0.21, w * 0.16, h * 0.27, Math.max(2, w * 0.03)); c.fill();
     c.beginPath(); c.roundRect(w * 0.33, h * 0.21, w * 0.16, h * 0.27, Math.max(2, w * 0.03)); c.fill();
 
-    // Side mirrors
     c.fillStyle = color;
     c.beginPath(); c.roundRect(-w * 0.51, -h * 0.04, w * 0.11, h * 0.07, 2); c.fill();
     c.beginPath(); c.roundRect(w * 0.40, -h * 0.04, w * 0.11, h * 0.07, 2); c.fill();
 
-    // Sleek sculpted sports-car body shell
     poly(c, [
       [-w * 0.48, h * 0.25],
       [-w * 0.44, -h * 0.04],
@@ -325,12 +334,10 @@
       [-w * 0.43, h * 0.39]
     ], color);
 
-    // Subtle body outline for crisp contrast
     c.strokeStyle = 'rgba(15,20,30,0.45)';
     c.lineWidth = Math.max(1, w * 0.015);
     c.stroke();
 
-    // Roofline & recessed rear windshield
     poly(c, [
       [-w * 0.28, -h * 0.26],
       [w * 0.28, -h * 0.26],
@@ -344,21 +351,18 @@
       [-w * 0.30, -h * 0.07]
     ], '#7ec4cf');
 
-    // Rear racing wing / spoiler
     c.fillStyle = '#1d2432';
     c.fillRect(-w * 0.36, h * 0.02, w * 0.06, h * 0.08);
     c.fillRect(w * 0.30, h * 0.02, w * 0.06, h * 0.08);
     c.fillStyle = player ? '#232b3a' : '#181e29';
     c.beginPath(); c.roundRect(-w * 0.45, -h * 0.02, w * 0.90, h * 0.065, Math.max(2, h * 0.02)); c.fill();
 
-    // Lower rear diffuser & twin exhaust tips
     c.fillStyle = '#202634';
     c.beginPath(); c.roundRect(-w * 0.35, h * 0.31, w * 0.70, h * 0.09, Math.max(2, h * 0.02)); c.fill();
     c.fillStyle = '#9aa5b8';
     c.beginPath(); c.arc(-w * 0.22, h * 0.36, Math.max(1.5, w * 0.032), 0, Math.PI * 2); c.fill();
     c.beginPath(); c.arc(w * 0.22, h * 0.36, Math.max(1.5, w * 0.032), 0, Math.PI * 2); c.fill();
 
-    // Crisp red LED taillights with amber indicator centers
     c.fillStyle = '#ff2e38';
     c.beginPath(); c.roundRect(-w * 0.42, h * 0.21, w * 0.22, h * 0.08, 2); c.fill();
     c.beginPath(); c.roundRect(w * 0.20, h * 0.21, w * 0.22, h * 0.08, 2); c.fill();
@@ -366,7 +370,6 @@
     c.fillRect(-w * 0.36, h * 0.23, w * 0.08, h * 0.04);
     c.fillRect(w * 0.28, h * 0.23, w * 0.08, h * 0.04);
 
-    // Racing number badge on the rear deck
     if (label && w > 12) {
       const badgeR = Math.max(5.5, Math.min(w * 0.145, h * 0.17));
       const by = h * 0.15;
@@ -388,11 +391,9 @@
     c.translate(x, y);
     c.scale(dir, 1);
 
-    // Shadow under car
     c.fillStyle = 'rgba(0,0,0,.38)';
     c.beginPath(); c.ellipse(0, h * 0.48, w * 0.52, h * 0.12, 0, 0, Math.PI * 2); c.fill();
 
-    // Boost flame behind rear bumper
     if (boosting) {
       const flicker = 0.85 + Math.random() * 0.35;
       c.fillStyle = '#38e8ff';
@@ -403,7 +404,6 @@
       c.closePath(); c.fill();
     }
 
-    // Lower body chassis
     poly(c, [
       [-w * 0.48, h * 0.34],
       [-w * 0.48, h * 0.04],
@@ -415,7 +415,6 @@
       [w * 0.49, h * 0.34]
     ], color);
 
-    // Cabin windows
     poly(c, [
       [-w * 0.26, -h * 0.02],
       [-w * 0.14, -h * 0.25],
@@ -425,13 +424,11 @@
     c.fillStyle = color;
     c.fillRect(-w * 0.02, -h * 0.26, w * 0.04, h * 0.25);
 
-    // Headlight (front) & taillight (rear)
     c.fillStyle = '#fff5a8';
     c.fillRect(w * 0.42, h * 0.08, w * 0.07, h * 0.11);
     c.fillStyle = '#ff4d4d';
     c.fillRect(-w * 0.49, h * 0.08, w * 0.06, h * 0.11);
 
-    // Wheels
     const wheelR = Math.max(2.5, h * 0.21);
     for (const wx of [-w * 0.28, w * 0.28]) {
       c.fillStyle = '#171a23';
@@ -440,7 +437,6 @@
       c.beginPath(); c.arc(wx, h * 0.34, wheelR * 0.46, 0, Math.PI * 2); c.fill();
     }
 
-    // Number badge on the door (un-mirrored so digits stay readable)
     if (label && w > 18) {
       c.save();
       c.scale(dir, 1);
@@ -460,13 +456,11 @@
     c.save();
     c.translate(x, y);
 
-    // Ground shadow
     c.fillStyle = 'rgba(20, 32, 16, 0.36)';
     c.beginPath();
     c.ellipse(w * 0.04, 0, w * 0.54, Math.max(1.5, h * 0.16), 0, 0, Math.PI * 2);
     c.fill();
 
-    // Faceted 3D-shaded rock shapes
     if (variant === 0) {
       poly(c, [[-w * 0.48, 0], [-w * 0.42, -h * 0.56], [-w * 0.12, -h * 0.96], [w * 0.24, -h * 0.86], [w * 0.48, -h * 0.36], [w * 0.44, 0]], '#737b87');
       poly(c, [[-w * 0.42, -h * 0.56], [-w * 0.12, -h * 0.96], [w * 0.06, -h * 0.52], [-w * 0.16, -h * 0.24]], '#99a2b0');
@@ -484,34 +478,42 @@
     c.restore();
   }
 
-  function draw(c, sg, W, OP, sep = 34) {
-    layout = { OP, W, sep };
-    const { x, y, w, h } = OP, H = y + h, horizon = y + h * 0.37, mid = x + w * 0.5;
+  function draw(c, sg = 0, W = window.innerWidth, OP = null, sep = 34) {
+    const viewOP = OP || { x: 0, y: 0, w: W, h: window.innerHeight };
+    layout = { OP: viewOP, W, sep };
+    const { x, y, w, h } = viewOP, H = y + h, horizon = y + h * 0.37, mid = x + w * 0.5;
+    const eye = sg || 0;
 
-    // Camera shake during the initial impact of an intersection crash
     c.save();
     if (crashAnim && crashAnim.t < 0.65) {
       const shakeMag = (1 - crashAnim.t / 0.65) * Math.min(w, h) * 0.028;
       c.translate((Math.random() - 0.5) * shakeMag * 2, (Math.random() - 0.5) * shakeMag * 2);
     }
 
+    // Sky at far depth (d = 0.05)
+    c.save();
+    c.translate(stereoOffset(0.05, eye, sep), 0);
     const sky = c.createLinearGradient(0, y, 0, horizon);
     sky.addColorStop(0, '#168de1'); sky.addColorStop(1, '#f3ba83');
-    c.fillStyle = sky; c.fillRect(x, y, w, horizon - y);
+    c.fillStyle = sky; c.fillRect(x - Math.abs(sep) * 2, y, w + Math.abs(sep) * 4, horizon - y);
+    c.restore();
 
-    // Distant mountain range that shifts horizontally with road curvature
+    // Distant mountain range pushed deep into the background (d = 0.08)
+    c.save();
+    c.translate(stereoOffset(0.08, eye, sep), 0);
     c.fillStyle = '#536f8a';
     c.beginPath();
-    c.moveTo(x - w * 0.5, horizon);
+    c.moveTo(x - w * 0.6, horizon);
     const mShift = mountainSway * w * 0.22;
     const peaks = [0.0, 0.16, 0.32, 0.48, 0.65, 0.82, 1.0, 1.18, 1.35, 1.5];
     const heights = [0.09, 0.19, 0.11, 0.17, 0.08, 0.15, 0.10, 0.18, 0.11, 0.09];
     for (let i = 0; i < peaks.length; i++) {
       c.lineTo(x - w * 0.25 + peaks[i] * w + mShift, horizon - h * heights[i]);
     }
-    c.lineTo(x + w * 1.5, horizon);
+    c.lineTo(x + w * 1.6, horizon);
     c.closePath();
     c.fill();
+    c.restore();
 
     // Ground with subtle speed-scrolling grass bands
     c.fillStyle = '#88b948'; c.fillRect(x, horizon, w, H - horizon);
@@ -524,7 +526,6 @@
     const yAt = p => roadTop + (roadBottom - roadTop) * p;
     const halfAt = p => topHalf + (bottomHalf - topHalf) * p;
 
-    // Horizontal curve offset at depth z, anchored so the player's position stays centered
     const bend = trackCurvature(raceProgress);
     const curveShiftRaw = z => {
       const d = Math.max(0, 1 - z);
@@ -533,7 +534,6 @@
     const anchorShift = curveShiftRaw(zPlayer);
     const midAtZ = z => mid + curveShiftRaw(z) - anchorShift;
 
-    // Alternating grass stripes for extra speed perception
     const grassScroll = ((raceProgress * SCROLL) % 0.25 + 0.25) % 0.25;
     c.fillStyle = 'rgba(114, 166, 54, 0.45)';
     for (let i = 0; i < 8; i++) {
@@ -541,7 +541,8 @@
       const z1 = clamp(z0 + 0.0625, 0, 1);
       if (z1 > z0) {
         const gy0 = yAt(depthRaw(z0)), gy1 = yAt(depthRaw(z1));
-        c.fillRect(x, gy0, w, gy1 - gy0);
+        const gShift = stereoOffset(stereoDepthFromZ((z0 + z1) * 0.5, zPlayer), eye, sep) * 0.45;
+        c.fillRect(x + gShift, gy0, w, gy1 - gy0);
       }
     }
 
@@ -550,18 +551,16 @@
     const curbPhase = Math.floor(raceProgress * SCROLL * 14);
     for (let i = 0; i < SLICES; i++) {
       const z0 = i / SLICES, z1 = (i + 1) / SLICES;
+      const zMid = (z0 + z1) * 0.5;
       const p0 = depthRaw(z0), p1 = depthRaw(z1);
       const yy0 = yAt(p0), yy1 = yAt(p1);
       const h0 = halfAt(p0), h1 = halfAt(p1);
-      const m0 = midAtZ(z0), m1 = midAtZ(z1);
+      const sOff = stereoOffset(stereoDepthFromZ(zMid, zPlayer), eye, sep);
+      const m0 = midAtZ(z0) + sOff, m1 = midAtZ(z1) + sOff;
 
-      // Asphalt slice
       poly(c, [[m0 - h0, yy0], [m0 + h0, yy0], [m1 + h1, yy1], [m1 - h1, yy1]], '#4b4e59');
-
-      // Subtle center crown highlight
       poly(c, [[m0 - h0 * 0.36, yy0], [m0 + h0 * 0.36, yy0], [m1 + h1 * 0.36, yy1], [m1 - h1 * 0.36, yy1]], 'rgba(255,255,255,.03)');
 
-      // Alternating red/white racing curbs along outer road edges
       const cw0 = w * (0.005 + 0.015 * p0), cw1 = w * (0.005 + 0.015 * p1);
       const isRed = ((SLICES - i + curbPhase) % 2 === 0);
       const curbColor = isRed ? '#e04848' : '#f2efe6';
@@ -584,26 +583,26 @@
     }
 
     if (hasJunction) {
+      const zMidJ = (jA + jB) * 0.5;
+      const jShift = stereoOffset(stereoDepthFromZ(zMidJ, zPlayer), eye, sep);
       const pTop = jA > 0 ? depthRaw(jA) : 0, pBot = depthRaw(jB);
       const yTop = yAt(pTop), yBot = Math.max(yAt(pBot), yTop + 1.5);
 
       c.save();
       c.beginPath(); c.rect(x, y, w, h); c.clip();
+      c.translate(jShift, 0);
 
-      // Cross street: full width asphalt band
       c.fillStyle = '#4b4e59';
-      c.fillRect(x, yTop, w, yBot - yTop);
+      c.fillRect(x - Math.abs(jShift) - 10, yTop, w + Math.abs(jShift) * 2 + 20, yBot - yTop);
 
-      // Solid edge lines along far and near sides
       c.fillStyle = 'rgba(235,232,217,.75)';
       for (const [edgeY, edgeP, edgeZ, show] of [[yTop, pTop, jA, jA > 0], [yBot, pBot, jB, jB < 1]]) {
         if (!show) continue;
         const t = Math.max(1, h * 0.007 * edgeP), inner = halfAt(edgeP), mEdge = midAtZ(clamp(edgeZ, 0, 1));
-        c.fillRect(x, edgeY - t / 2, Math.max(0, mEdge - inner - x), t);
-        c.fillRect(mEdge + inner, edgeY - t / 2, Math.max(0, x + w - mEdge - inner), t);
+        c.fillRect(x - Math.abs(jShift) - 10, edgeY - t / 2, Math.max(0, mEdge - inner - x + Math.abs(jShift) + 10), t);
+        c.fillRect(mEdge + inner, edgeY - t / 2, Math.max(0, x + w - mEdge - inner + Math.abs(jShift) + 10), t);
       }
 
-      // 2 dashed lane dividers across the 3-lane cross-street
       c.fillStyle = '#e8e5d9';
       for (const f of [1 / 3, 2 / 3]) {
         const z = jA + (jB - jA) * f;
@@ -611,8 +610,8 @@
         const p = depthRaw(z), ly = yAt(p), inner = halfAt(p), mLane = midAtZ(z);
         const dash = Math.max(w * 0.06 * p, 2), gap = Math.max(w * 0.045 * p, 1.5);
         const t = Math.max(1, h * 0.006 * p);
-        for (let d = inner; d < w; d += dash + gap) {
-          const len = Math.min(dash, w - d);
+        for (let d = inner; d < w + Math.abs(jShift) + 80; d += dash + gap) {
+          const len = Math.min(dash, w + Math.abs(jShift) + 80 - d);
           c.fillRect(mLane + d, ly - t / 2, len, t);
           c.fillRect(mLane - d - len, ly - t / 2, len, t);
         }
@@ -627,26 +626,28 @@
         const z = (i / 14 + scroll) % 1;
         const z2 = Math.min(1, z + 0.035);
         if (hasJunction && z < jB && z2 > jA) continue;
+        const sOff = stereoOffset(stereoDepthFromZ((z + z2) * 0.5, zPlayer), eye, sep);
         const perspective = depth(z), perspective2 = depth(z2);
         const yy1 = yAt(perspective), yy2 = yAt(perspective2);
         const half1 = halfAt(perspective), half2 = halfAt(perspective2);
-        const xx1 = midAtZ(z) + half1 * divider, xx2 = midAtZ(z2) + half2 * divider;
+        const xx1 = midAtZ(z) + sOff + half1 * divider, xx2 = midAtZ(z2) + sOff + half2 * divider;
         const thickness1 = w * (0.0012 + perspective * 0.0035);
         const thickness2 = w * (0.0012 + perspective2 * 0.0035);
         poly(c, [[xx1 - thickness1, yy1], [xx1 + thickness1, yy1], [xx2 + thickness2, yy2], [xx2 - thickness2, yy2]], '#e8e5d9');
       }
     }
 
-    // Curved road-edge lines (broken where the cross street passes through)
+    // Curved road-edge lines
     const edgeLine = (side, zStart, zEnd) => {
       if (zEnd <= zStart) return;
       const steps = 16;
       for (let s = 0; s < steps; s++) {
         const za = zStart + (zEnd - zStart) * (s / steps);
         const zb = zStart + (zEnd - zStart) * ((s + 1) / steps);
+        const sOff = stereoOffset(stereoDepthFromZ((za + zb) * 0.5, zPlayer), eye, sep);
         const p0 = depthRaw(za), p1 = depthRaw(zb);
         const w0 = w * (0.004 + 0.004 * p0), w1 = w * (0.004 + 0.004 * p1);
-        const x0 = midAtZ(za) + side * halfAt(p0), x1 = midAtZ(zb) + side * halfAt(p1);
+        const x0 = midAtZ(za) + sOff + side * halfAt(p0), x1 = midAtZ(zb) + sOff + side * halfAt(p1);
         poly(c, [[x0, yAt(p0)], [x0 + side * w0, yAt(p0)], [x1 + side * w1, yAt(p1)], [x1, yAt(p1)]], 'rgba(235,232,217,.55)');
       }
     };
@@ -656,24 +657,22 @@
       edgeLine(side, clamp(jB, 0, 1), 1);
     }
 
-    // Collect all visible cars (player #1 + AI rivals #2-#8 + crossing traffic) and sort back-to-front by depth z
     const renderList = [];
     const carSpan = Math.min(w * 0.62, h * 0.92);
     const playerScale = 0.012 + 0.102 * depth(1);
     const isCrashing = (phase === 'crashing' || phase === 'crash') && crashAnim;
 
-    // Roadside boulders placed in world progress space so they grow exponentially as they approach
+    // Roadside boulders
     const worldScroll = raceProgress * SCROLL;
     const boulderStep = 0.22;
     const firstSlot = Math.floor(worldScroll / boulderStep) - 1;
     const lastSlot = Math.ceil((worldScroll + 1.25) / boulderStep);
     for (let slot = firstSlot; slot <= lastSlot; slot++) {
       const hash = Math.abs(Math.sin(slot * 12.9898 + 4.1414) * 43758.5453) % 1;
-      if (hash > 0.62) continue; // ~62% of slots have a boulder for natural spacing
+      if (hash > 0.62) continue;
       const z = 1 - (slot * boulderStep - worldScroll);
       if (z <= 0.01 || z >= 1.18) continue;
 
-      // Skip boulders overlapping the figure-8 cross-street intersection
       const slotProg = slot * boulderStep / SCROLL;
       if (crossing(slotProg).distance < CROSS_ZONE * 2.4) continue;
 
@@ -685,7 +684,8 @@
       const p = depthRaw(z);
       const by = yAt(p);
       const rHalf = halfAt(p);
-      const bx = midAtZ(z) + side * rHalf * lateralOffset;
+      const bShift = stereoOffset(stereoDepthFromZ(z, zPlayer), eye, sep);
+      const bx = midAtZ(z) + bShift + side * rHalf * lateralOffset;
       const bScale = 0.004 + 0.135 * p;
       const bw = carSpan * bScale * 0.78 * sizeScale;
       const bh = h * bScale * 0.62 * sizeScale;
@@ -701,11 +701,13 @@
       });
     }
 
+    // Player car #1 anchored at player stereo depth
     if (!isCrashing) {
+      const pShift = stereoOffset(stereoDepthFromZ(zPlayer, zPlayer), eye, sep);
       renderList.push({
         type: 'front',
         z: zPlayer,
-        x: midAtZ(zPlayer) + bottomHalf * playerLane,
+        x: midAtZ(zPlayer) + pShift + bottomHalf * playerLane,
         y: playerY,
         w: carSpan * playerScale * 1.12,
         h: h * playerScale * 0.86,
@@ -717,9 +719,10 @@
       });
     }
 
+    // Rival cars: approaching from behind (z > zPlayer) closer to viewer,
+    // overtaking & moving ahead (z < zPlayer) receding stereoscopically into the distance
     for (const ai of rivals) {
       if (isCrashing && ai.number === crashAnim.rivalNumber) continue;
-      // Wrap progress delta modulo 1.0 lap so rivals remain visible on the 3D road when lapping/overtaking
       let dz = ((ai.progress - raceProgress) % 1 + 1) % 1;
       if (dz > 0.5) dz -= 1;
       const z = zPlayer - SCROLL * dz;
@@ -730,7 +733,8 @@
         const rScale = 0.012 + 0.105 * p;
         const rw = carSpan * rScale * 1.12;
         const rh = h * rScale * 0.86;
-        const rx = midAtZ(z) + rHalf * (ai.lane * 0.55);
+        const rShift = stereoOffset(stereoDepthFromZ(z, zPlayer), eye, sep);
+        const rx = midAtZ(z) + rShift + rHalf * (ai.lane * 0.55);
         const bank = clamp((ai.targetLane - ai.lane) * 1.8 + trackCurvature(ai.progress) * 0.35, -1, 1);
         renderList.push({
           type: 'front',
@@ -757,8 +761,6 @@
         const aiCrossInfo = crossing(ai.progress);
         if (aiCrossInfo.id === playerCrossInfo.id) continue;
 
-        // Signed progress delta from the rival's crossing center (0.0 or 0.5),
-        // handling the 1.0 -> 0.0 lap wrap-around cleanly without splitting at 0.
         const aiCrossCenter = playerCrossInfo.id === 0 ? 0.5 : 0;
         const aiPhase = ((ai.progress % 1) + 1) % 1;
         let dCross = aiPhase - aiCrossCenter;
@@ -776,7 +778,8 @@
             const rHalf = halfAt(p);
             const dir = playerCrossInfo.id === 0 ? 1 : -1;
             const travelNorm = dCross / 0.018;
-            const cx = midAtZ(zCross) + dir * travelNorm * rHalf * 1.35;
+            const cShift = stereoOffset(stereoDepthFromZ(zCross, zPlayer), eye, sep);
+            const cx = midAtZ(zCross) + cShift + dir * travelNorm * rHalf * 1.35;
             const cScale = 0.012 + 0.12 * p;
             const cw = carSpan * cScale * 1.65;
             const ch = h * cScale * 0.72;
@@ -809,28 +812,27 @@
       }
     }
 
-    // Draw spinning wrecked cars & explosion particles during/after an intersection collision
     if (isCrashing) {
       const pw = carSpan * playerScale * 1.12;
       const ph = h * playerScale * 0.86;
       const sideScale = 0.012 + 0.12 * depth(1);
       const sw = carSpan * sideScale * 1.65;
       const sh = h * sideScale * 0.72;
+      const crashShift = stereoOffset(stereoDepthFromZ(zPlayer, zPlayer), eye, sep);
 
       c.save();
-      c.translate(crashAnim.rx, crashAnim.ry);
+      c.translate(crashAnim.rx + crashShift, crashAnim.ry);
       c.rotate(crashAnim.rrot);
       sideCar(c, 0, 0, sw, sh, crashAnim.rivalColor, crashAnim.rivalDir, String(crashAnim.rivalNumber), false);
       c.restore();
 
       c.save();
-      c.translate(crashAnim.px, crashAnim.py);
+      c.translate(crashAnim.px + crashShift, crashAnim.py);
       c.rotate(crashAnim.prot);
       car(c, 0, 0, pw, ph, '#ffe34d', true, 0, '1', false);
       c.restore();
     }
 
-    // Render sparks, painted debris shards, and smoke clouds
     for (const p of particles) {
       const alpha = clamp(p.life / p.maxLife, 0, 1);
       c.save();
@@ -848,13 +850,11 @@
       c.restore();
     }
 
-    // Brief white/orange impact flash right at the moment of collision
     if (crashAnim && crashAnim.t < 0.22) {
       c.fillStyle = `rgba(255, 225, 140, ${(1 - crashAnim.t / 0.22) * 0.55})`;
       c.fillRect(x, y, w, h);
     }
 
-    // Flashing cross-traffic alert banner when a car is about to shoot across the intersection ahead
     if (crossAlert && phase === 'race' && Math.floor(clock * 10) % 2 === 0) {
       c.save();
       const warnY = horizon + h * 0.055;
@@ -872,9 +872,9 @@
     }
 
     hud(c, x, y, w, h);
-    drawRaceWidgets(c, OP);
+    drawRaceWidgets(c, viewOP);
     if (phase === 'lights') drawLights(c, x, y, w, h, clock);
-    c.restore(); // end camera shake transform
+    c.restore();
   }
 
   function hud(c, x, y, w, h) {
