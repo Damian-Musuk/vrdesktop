@@ -925,6 +925,7 @@
   }
 
   function drawForeground(c, sg, W, OP) {
+    drawExit(c, OP);
     if (phase === 'title') {
       const cardW = Math.min(OP.w * 0.58, 520), cardH = Math.min(OP.h * 0.44, 240);
       const cx = OP.x + (OP.w - cardW) / 2, cy = OP.y + (OP.h - cardH) / 2;
@@ -974,6 +975,16 @@
     const { x, y, w, h } = OP;
     const bw = Math.min(w * 0.16, 134), bh = Math.max(26, Math.min(h * 0.052, 34));
     button(c, 'RESTART RACE', x + 16, y + 44, bw, bh);
+  }
+
+  function exitRect(OP) {
+    const bw = Math.min(Math.max(112, OP.w * 0.15), 150), bh = Math.max(36, Math.min(OP.h * 0.06, 44));
+    return { x: OP.x + OP.w - bw - 16, y: OP.y + 16, w: bw, h: bh };
+  }
+
+  function drawExit(c, OP) {
+    const r = exitRect(OP);
+    button(c, 'EXIT GAME', r.x, r.y, r.w, r.h);
   }
 
   function drawSteeringWheel(c, cx, cy, r, direction) {
@@ -1160,6 +1171,7 @@
   }
 
   function pointerDown(x, y, W, OP, sep, id) {
+    if (inRect(x, y, exitRect(OP))) { exit(); return; }
     if (phase === 'title') { reset(); return; }
     if (phase === 'lights' || phase === 'crashing') return;
     if (phase === 'pause') { phase = 'race'; return; }
