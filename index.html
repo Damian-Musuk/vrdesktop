@@ -76,7 +76,7 @@
       ['Coral Reef', 'images/coral_reef_sbs.jpg', 'sbs']
     ];
 
-    let mode = 0, environment = 0, wallpaperPic = null, SEP = 34, aSel = 0, A = 16 / 9, AUTO = 16 / 9, mx = 800, my = 450, activeSg = 0, win = null, hover = null, T = 0, UI = {}, UL = [], toastT = '', toastU = 0, video = null, dragControl = null, picIdx = 0, picPage = 0;
+    let mode = 0, anaglyphSwap = false, environment = 0, wallpaperPic = null, SEP = 34, aSel = 0, A = 16 / 9, AUTO = 16 / 9, mx = 800, my = 450, activeSg = 0, win = null, hover = null, T = 0, UI = {}, UL = [], toastT = '', toastU = 0, video = null, dragControl = null, picIdx = 0, picPage = 0;
     let motionEnabled = false, motionListenerAdded = false, motionBaseBeta = null, motionBaseGamma = null;
     let FS = 1, PX = 1, gameFrameTime = 0; // PX converts CSS pixels to the canvas's 900-unit stage
     let motionX = 0, motionY = 0, motionTargetX = 0, motionTargetY = 0;
@@ -547,7 +547,8 @@
       P('dp', depthX + 124, R.y + 244, 28, 36, .9);
       const modeCols = compact ? 3 : MODES.length, modeGap = 8, modeW = (contentW - modeGap * (modeCols - 1)) / modeCols;
       MODES.forEach((_, k) => P('pm' + k, left + (k % modeCols) * (modeW + modeGap), R.y + 304 + Math.floor(k / modeCols) * 42, modeW, 36, .9));
-      if (compact) P('motion', left, R.y + 402, contentW, 36, .9);
+      P('anaglyphSwap', left, R.y + (compact ? 434 : 418), contentW, 36, .9);
+      if (compact) P('motion', left, R.y + 476, contentW, 36, .9);
     }
 
     function buildUI(W) {
@@ -573,7 +574,7 @@
         const responsiveCompact = pcCompact || pictureCompact || listCompact;
         const ww = responsiveCompact ? landscapePhone ? Math.min(760, W - 32) : W - 32 : 760;
         const listH = win == 'videos' ? 90 + VIDS.length * 180 : win == 'games' ? 92 + GAMES.length * 92 : 62 + playerVideoH(ww) + 150;
-        const wh = pcCompact ? 480 : pictureCompact ? 590 : listCompact ? listH : 480, wx = (W - ww) / 2;
+        const wh = pcCompact ? 530 : pictureCompact ? 590 : listCompact ? listH : 480, wx = (W - ww) / 2;
         const wy = pcCompact ? 230 : pictureCompact ? 175 : listCompact ? 175 : 150, R = { x: wx, y: wy, w: ww, h: wh };
         P('win', R.x, R.y, R.w, R.h, .9);
         P('x', R.x + R.w - 50, R.y + 10, 40, 36, .9);
@@ -768,6 +769,10 @@
           tx(c, `Depth ${SEP}`, UI.dm.x - 46, UI.dm.y + UI.dm.h / 2, 13, '#9fb4be', 'center', 500, 78);
           tx(c, 'View mode', R.x + 24, R.y + 288, 14, '#d6e4ea', 'left', 600);
           ['Flat', 'SBS T/B', 'SBS L/R', 'Red/Cyan', 'Inficolor', 'VR'].forEach((label, k) => btn(c, 'pm' + k, label, mode == k));
+          const calibrationY = R.y + (compactLayout(W) ? 390 : 352);
+          tx(c, 'Close your right eye: RED should be visible.', R.x + 24, calibrationY, 13, '#ff7777', 'left', 600, R.w - 48);
+          tx(c, 'Close your left eye: CYAN should be visible.', R.x + 24, calibrationY + 19, 13, '#79f2f2', 'left', 600, R.w - 48);
+          btn(c, 'anaglyphSwap', anaglyphSwap ? 'Swap colors: On' : 'Swap colors', anaglyphSwap);
           if (compactLayout(W)) btn(c, 'motion', motionEnabled ? 'Tilt parallax: On' : 'Enable tilt parallax', motionEnabled);
         }
 
@@ -995,7 +1000,7 @@
       else if (mode < 3) { view(cx, V[0], -1); view(cx, V[1], 1) }
       else {
         view(oa, V[0], -1); view(ob, V[0], 1);
-        tint(oa, mode == 3 ? '#f00' : '#f0f'); tint(ob, mode == 3 ? '#0ff' : '#0f0');
+        tint(oa, mode == 3 ? (anaglyphSwap ? '#0ff' : '#f00') : '#f0f'); tint(ob, mode == 3 ? (anaglyphSwap ? '#f00' : '#0ff') : '#0f0');
         cx.fillStyle = '#000'; cx.fillRect(0, 0, CW, CH);
         cx.drawImage(OA, 0, 0); cx.globalCompositeOperation = 'lighter'; cx.drawImage(OB, 0, 0); cx.globalCompositeOperation = 'source-over';
       }
@@ -1043,7 +1048,7 @@
     function saveSettings() {
       try {
         const wi = pics.indexOf(wallpaperPic), wall = wi >= 0 && wi < BUILTIN_PICS ? wi : -1;
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify({ environment, wall, wallFmt: wallpaperPic?.fmt, wallSwap: !!wallpaperPic?.swap, mode, aSel, SEP, tilt: motionEnabled || tiltPending }));
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify({ environment, wall, wallFmt: wallpaperPic?.fmt, wallSwap: !!wallpaperPic?.swap, mode, anaglyphSwap, aSel, SEP, tilt: motionEnabled || tiltPending }));
       } catch { }
     }
     function startMotion() {
@@ -1066,6 +1071,7 @@
       const wp = pics[int(st.wall, BUILTIN_PICS, -1)];
       if (wp) { wallpaperPic = wp; if (PIC_FMTS.some(f => f[0] == st.wallFmt)) wp.fmt = st.wallFmt; wp.swap = !!st.wallSwap }
       mode = int(st.mode, 5, 0); aSel = int(st.aSel, RAT.length, 0);
+      anaglyphSwap = !!st.anaglyphSwap;
       if (Number.isFinite(st.SEP)) SEP = Math.max(0, Math.min(90, st.SEP));
       if (st.tilt) restoreTilt();
       return true;
@@ -1113,6 +1119,7 @@
         if (!document.fullscreenElement) { const p = cv.requestFullscreen?.(); if (p && p.catch) p.catch(() => toast('Fullscreen is unavailable in this browser.', 5000)) }
       }
       else if (id == 'motion') togglePhoneMotion();
+      else if (id == 'anaglyphSwap') { anaglyphSwap = !anaglyphSwap; toast(anaglyphSwap ? 'Anaglyph: Cyan left / Red right' : 'Anaglyph: Red left / Cyan right') }
       else if (id.startsWith('pm')) setMode(+id.slice(2));
       else if (id == 'makewall' && pics[picIdx]) {
         if (wallpaperPic === pics[picIdx]) {
