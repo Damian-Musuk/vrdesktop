@@ -2029,193 +2029,72 @@
   // RENDERING: INTERIOR CIRCULAR TREASURE MAZE VIEW
   // =========================================================================
   function renderInteriorMaze() {
-    const lvl = LEVELS[state.mazeLevelIndex];
-    const maze = lvl.maze;
-
-    // 1. Stone Chamber Floor Background (inspired by uploaded Treasure Mazes artwork)
-    const bgGrad = ctx.createRadialGradient(W * 0.5, H * 0.5, 40, W * 0.5, H * 0.5, Math.max(W, H) * 0.7);
-    bgGrad.addColorStop(0, '#cfc2ae');
-    bgGrad.addColorStop(0.65, '#a89a85');
-    bgGrad.addColorStop(1, '#756857');
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, W, H);
-
-    // Subtle stone flagstone grid on chamber floor
-    ctx.strokeStyle = 'rgba(65, 53, 40, 0.22)';
-    ctx.lineWidth = 2;
-    const tile = 68;
-    for (let gx = (W % tile) * 0.5; gx < W; gx += tile) {
-      ctx.beginPath();
-      ctx.moveTo(gx, 0);
-      ctx.lineTo(gx, H);
-      ctx.stroke();
-    }
-    for (let gy = (H % tile) * 0.5; gy < H; gy += tile) {
-      ctx.beginPath();
-      ctx.moveTo(0, gy);
-      ctx.lineTo(W, gy);
-      ctx.stroke();
-    }
-
-    // Glowing Wall Torches in the 4 corners of the stone chamber
-    const torchCoords = [
-      [W * 0.14, H * 0.22],
-      [W * 0.86, H * 0.22],
-      [W * 0.14, H * 0.78],
-      [W * 0.86, H * 0.78]
+    const lvl = LEVELS[state.mazeLevelIndex], maze = lvl.maze;
+    // Floor palettes echo the five supplied Maze1–Maze5 concepts.
+    const palettes = [
+      {bg:'#e8c99a',deep:'#8b603d',base:'#c89b65',side:'#76502f',wall:'#b47b48',top:'#f1d3a2',line:'#70472b',glow:'#ffe4a2',accent:'#39a99c',banner:'#d9a15e'},
+      {bg:'#28143f',deep:'#090c25',base:'#51266b',side:'#29133f',wall:'#a44ec4',top:'#f18be0',line:'#311344',glow:'#ff70ed',accent:'#5be8f2',banner:'#a947c5'},
+      {bg:'#4a252d',deep:'#150f18',base:'#69363b',side:'#3d2029',wall:'#985451',top:'#d28a79',line:'#3b1c25',glow:'#ffc17a',accent:'#d69a73',banner:'#984d4e'},
+      {bg:'#e8dcef',deep:'#b5d8d1',base:'#d9c8e8',side:'#88769d',wall:'#b8a4d0',top:'#fff0e8',line:'#8b7895',glow:'#fff1a8',accent:'#83cfc1',banner:'#c8a9d9'},
+      {bg:'#b86e50',deep:'#572b2a',base:'#aa6048',side:'#592f2a',wall:'#ad533d',top:'#e9a071',line:'#4c2624',glow:'#ffd18a',accent:'#e7ad6e',banner:'#b65e43'}
     ];
-    for (const [tx, ty] of torchCoords) {
-      drawChamberTorch(tx, ty);
-    }
-
-    // Center & Radius of the Circular Labyrinth
-    const cx = W * 0.5;
-    const cy = H * 0.52;
-    const maxR = Math.min(W * 0.42, H * 0.37, 275);
-
-    // Sand / Stone Labyrinth Base Disc
-    ctx.fillStyle = '#e6d6bc';
-    ctx.strokeStyle = '#5c4936';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.arc(cx, cy, maxR * 0.86, 0, TWO_PI);
-    ctx.fill();
-    ctx.stroke();
-
-    // Rotate Maze Context by state.mazeAngle
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(state.mazeAngle);
-
-    const wallRadii = maze.rings === 3 ? [0.28, 0.54, 0.80] : [0.24, 0.44, 0.64, 0.84];
-
-    // Draw Concentric Stone Walls with Gaps
-    for (let i = 0; i < wallRadii.length; i++) {
-      const r = wallRadii[i] * maxR;
-      const gaps = maze.ringGaps[i].map(d => normalizeAngle(deg2rad(d))).sort((a, b) => a - b);
-      const gapHalf = deg2rad(14);
-
-      // Draw solid stone arcs between gaps
-      for (let g = 0; g < gaps.length; g++) {
-        const startA = gaps[g] + gapHalf;
-        const endA = (g + 1 < gaps.length ? gaps[g + 1] : gaps[0] + TWO_PI) - gapHalf;
-        if (endA > startA) {
-          // 2.5D Shadow under wall
-          ctx.strokeStyle = 'rgba(56, 44, 32, 0.38)';
-          ctx.lineWidth = 16;
-          ctx.beginPath();
-          ctx.arc(0, 4, r, startA, endA);
-          ctx.stroke();
-
-          // Stone wall body
-          ctx.strokeStyle = '#8f8270';
-          ctx.lineWidth = 14;
-          ctx.lineCap = 'butt';
-          ctx.beginPath();
-          ctx.arc(0, 0, r, startA, endA);
-          ctx.stroke();
-
-          // Stone wall top highlight
-          ctx.strokeStyle = '#c4b6a1';
-          ctx.lineWidth = 7;
-          ctx.beginPath();
-          ctx.arc(0, -1, r, startA, endA);
-          ctx.stroke();
-        }
+    const p = palettes[state.mazeLevelIndex] || palettes[0];
+    const bg = ctx.createLinearGradient(0,0,0,H);
+    bg.addColorStop(0,p.bg); bg.addColorStop(1,p.deep);
+    ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+    const light=ctx.createRadialGradient(W*.5,H*.48,8,W*.5,H*.48,Math.max(W,H)*.65);
+    light.addColorStop(0,p.glow+'55'); light.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=light; ctx.fillRect(0,0,W,H);
+    ctx.globalAlpha=.18; ctx.strokeStyle=p.line; ctx.lineWidth=2;
+    for(let x=0;x<W;x+=56){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+    for(let y=0;y<H;y+=56){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+    ctx.globalAlpha=1;
+    const cx=W*.5, cy=H*.52, maxR=Math.min(W*.42,H*.37,275);
+    ctx.save(); ctx.shadowColor='rgba(0,0,0,.4)';ctx.shadowBlur=24;ctx.shadowOffsetY=12;
+    ctx.fillStyle=p.side;ctx.beginPath();ctx.arc(cx,cy,maxR*.91,0,TWO_PI);ctx.fill();ctx.restore();
+    ctx.fillStyle=p.base;ctx.beginPath();ctx.arc(cx,cy,maxR*.88,0,TWO_PI);ctx.fill();
+    ctx.strokeStyle=p.top;ctx.lineWidth=5;ctx.beginPath();ctx.arc(cx,cy,maxR*.88,0,TWO_PI);ctx.stroke();
+    ctx.save();ctx.translate(cx,cy);ctx.rotate(state.mazeAngle);
+    const radii=maze.rings===3?[.28,.54,.80]:[.24,.44,.64,.84], gapHalf=deg2rad(14);
+    function stoneArc(r,a1,a2) {
+      const n=Math.max(3,Math.ceil((a2-a1)*r/17)), step=(a2-a1)/n, thick=16;
+      for(let j=0;j<n;j++){
+        const a=a1+j*step+.008,b=a1+(j+1)*step-.008;if(b<=a)continue;
+        ctx.strokeStyle=p.line;ctx.lineWidth=thick+2;ctx.beginPath();ctx.arc(0,7,r,a,b);ctx.stroke();
+        ctx.strokeStyle=p.side;ctx.lineWidth=thick;ctx.beginPath();ctx.arc(0,2,r,a,b);ctx.stroke();
+        ctx.strokeStyle=p.wall;ctx.lineWidth=thick-3;ctx.beginPath();ctx.arc(0,0,r,a,b);ctx.stroke();
+        ctx.strokeStyle=p.top;ctx.lineWidth=5;ctx.beginPath();ctx.arc(0,-4,r,a,b);ctx.stroke();
+        if(j>0){ctx.strokeStyle=p.line;ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(Math.cos(a)*(r-6),Math.sin(a)*(r-6)-4);ctx.lineTo(Math.cos(a)*(r+6),Math.sin(a)*(r+6)-4);ctx.stroke();}
       }
     }
-
-    // Draw Radial Stone Divider Walls inside Ring Corridors
-    for (const rw of maze.radialWalls) {
-      const innerR = rw.ring === 0 ? 0.14 * maxR : wallRadii[rw.ring - 1] * maxR;
-      const outerR = wallRadii[rw.ring] * maxR;
-      const a = deg2rad(rw.angleDeg);
-      const cosA = Math.cos(a);
-      const sinA = Math.sin(a);
-
-      ctx.strokeStyle = '#6e6151';
-      ctx.lineWidth = 12;
-      ctx.beginPath();
-      ctx.moveTo(cosA * innerR, sinA * innerR);
-      ctx.lineTo(cosA * outerR, sinA * outerR);
-      ctx.stroke();
-
-      ctx.strokeStyle = '#bfb19b';
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.moveTo(cosA * innerR, sinA * innerR);
-      ctx.lineTo(cosA * outerR, sinA * outerR);
-      ctx.stroke();
+    for(let i=0;i<radii.length;i++){
+      const r=radii[i]*maxR,gaps=maze.ringGaps[i].map(d=>normalizeAngle(deg2rad(d))).sort((a,b)=>a-b);
+      for(let g=0;g<gaps.length;g++){const a=gaps[g]+gapHalf,b=(g+1<gaps.length?gaps[g+1]:gaps[0]+TWO_PI)-gapHalf;if(b>a)stoneArc(r,a,b);}
     }
-
-    // Draw Arched Perimeter Doorways & Wooden Signs
-    const outerR = wallRadii[wallRadii.length - 1] * maxR;
-    for (const door of lvl.doors) {
-      const a = deg2rad(door.angleDeg);
-      ctx.save();
-      ctx.rotate(a);
-      ctx.translate(outerR, 0);
-
-      // Stone archway portal
-      ctx.fillStyle = '#5c4b3b';
-      ctx.strokeStyle = '#36291e';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.roundRect(-12, -20, 26, 40, 8);
-      ctx.fill();
-      ctx.stroke();
-
-      // Golden threshold glow
-      ctx.fillStyle = '#ffdf73';
-      ctx.fillRect(-6, -13, 14, 26);
-
-      // Wooden Signpost outside the doorway
-      ctx.translate(30, 0);
-      ctx.rotate(-a - state.mazeAngle); // Keep sign readable upright!
-      ctx.fillStyle = '#d9a76a';
-      ctx.strokeStyle = '#593718';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(-32, -12, 64, 24, 6);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = '#3d220a';
-      ctx.font = '700 11px Fredoka, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(door.label, 0, 0);
-
-      ctx.restore();
+    for(const rw of maze.radialWalls){
+      const ri=rw.ring===0?.14*maxR:radii[rw.ring-1]*maxR,ro=radii[rw.ring]*maxR,a=deg2rad(rw.angleDeg);
+      const x1=Math.cos(a)*ri,y1=Math.sin(a)*ri,x2=Math.cos(a)*ro,y2=Math.sin(a)*ro;
+      ctx.lineCap='square';ctx.strokeStyle=p.side;ctx.lineWidth=15;ctx.beginPath();ctx.moveTo(x1,y1+7);ctx.lineTo(x2,y2+7);ctx.stroke();
+      ctx.strokeStyle=p.wall;ctx.lineWidth=11;ctx.beginPath();ctx.moveTo(x1,y1-1);ctx.lineTo(x2,y2-1);ctx.stroke();
+      ctx.strokeStyle=p.top;ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(x1,y1-4);ctx.lineTo(x2,y2-4);ctx.stroke();ctx.lineCap='butt';
     }
-
-    // Draw Golden Treasure Chest at the Center!
-    drawTreasureChest(0, 0, maze.collected);
-
-    // Draw Sparkle particles
-    for (const s of state.mazeSparkles) {
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, s.life);
-      ctx.fillStyle = s.color;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, 4, 0, TWO_PI);
-      ctx.fill();
-      ctx.restore();
+    const outerR=radii[radii.length-1]*maxR;
+    for(const door of lvl.doors){
+      const a=deg2rad(door.angleDeg);ctx.save();ctx.rotate(a);ctx.translate(outerR,0);
+      ctx.fillStyle=p.side;ctx.strokeStyle=p.glow;ctx.lineWidth=2.5;ctx.beginPath();ctx.roundRect(-14,-22,28,44,8);ctx.fill();ctx.stroke();
+      ctx.fillStyle=p.glow;ctx.fillRect(-5,-14,12,28);ctx.translate(32,0);ctx.rotate(-a-state.mazeAngle);
+      ctx.fillStyle=p.banner;ctx.strokeStyle=p.side;ctx.beginPath();ctx.roundRect(-31,-11,62,22,6);ctx.fill();ctx.stroke();
+      ctx.fillStyle='#fff8e8';ctx.font='700 11px Fredoka,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(door.label,0,0);ctx.restore();
     }
-
-    ctx.restore(); // End maze rotation
-
-    // Draw Hero Knight at the bottom vertical axis (6 o'clock, radius = state.heroRadiusNorm * maxR)
-    const heroY = cy + state.heroRadiusNorm * maxR;
-    drawHeroKnight(cx, heroY + 12, 1, state.mazeHeroWalkPhase, 0.88);
-
-    // Top Wooden Banner: "TREASURE MAZE X"
-    drawMazeBanner(`TREASURE MAZE ${lvl.id}`);
-
-    // Toast notification
-    if (state.toastTimer > 0 && state.toastText) {
-      drawToastBanner(state.toastText, Math.min(1, state.toastTimer * 2));
-    }
+    ctx.fillStyle=p.side;ctx.beginPath();ctx.arc(0,0,maxR*.16,0,TWO_PI);ctx.fill();
+    ctx.fillStyle=p.top;ctx.beginPath();ctx.arc(0,-3,maxR*.145,0,TWO_PI);ctx.fill();
+    ctx.strokeStyle=p.accent;ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,-3,maxR*.145,0,TWO_PI);ctx.stroke();
+    drawTreasureChest(0,-5,maze.collected);
+    for(const s of state.mazeSparkles){ctx.save();ctx.globalAlpha=Math.max(0,s.life);ctx.fillStyle=s.color;ctx.beginPath();ctx.arc(s.x,s.y,4,0,TWO_PI);ctx.fill();ctx.restore();}
+    ctx.restore();
+    drawHeroKnight(cx,cy+state.heroRadiusNorm*maxR+12,1,state.mazeHeroWalkPhase,.88);
+    drawMazeBanner('TREASURE MAZE '+lvl.id);
+    if(state.toastTimer>0&&state.toastText)drawToastBanner(state.toastText,Math.min(1,state.toastTimer*2));
   }
 
   function drawChamberTorch(x, y) {
