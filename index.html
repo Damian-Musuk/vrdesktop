@@ -39,6 +39,7 @@
 <body><canvas id="c"></canvas>
   <script src="games/space-cockpit.js"></script>
   <script src="games/3d-racer.js"></script>
+  <script src="games/3d-tower-maze.js"></script>
   <script>
     const cv = document.getElementById('c'), cx = cv.getContext('2d');
     const OA = document.createElement('canvas'), OB = document.createElement('canvas'), oa = OA.getContext('2d'), ob = OB.getContext('2d');
@@ -55,6 +56,7 @@
     const RAT = [0, 16 / 9, 21 / 9, 32 / 9], RN = ['Auto', '16:9', '21:9', '32:9'];
     const MODES = ['Flat', 'SBS Top/Bottom', 'SBS Left/Right', '3D Red/Cyan', 'Inficolor', 'VR'];
     const PHONE_MODE_IDS = [0, 3, 4, 5], PHONE_MODE_LABELS = ['Flat', 'Red/Cyan', 'Inficolor', 'VR'];
+    const activeGame = () => [SpaceCockpit, ThreeDRacer, TowerMaze].find(game => game.isActive()) || null;
     const ENVIRONMENTS = ['Forrest', 'Windmill', 'Beach', 'Snow'];
     const ICONS = [['🖥️', 'My Computer', 'pc'], ['🎥', 'Videos', 'videos'], ['🖼️', 'Pictures', 'pictures'], ['🕹️', 'Games', 'games']];
     const yt = q => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q);
@@ -63,7 +65,7 @@
     const VIDS = [['3D SBS Demo', 'Hosted Internet Archive video', '#28546b', '▶️', VIDEO_URL]];
     const GAMES = [
       ['🚀 Space Cockpit', 'Asteroids and saucer attack · playable in 3D', 'space-cockpit'],
-      ['🤖 Mech Cockpit', 'Original build: coming soon', null],
+      ['🗼 3D Tower Maze', 'First-person maze · climb three floors', '3d-tower-maze'],
       ['🏎️ 3D Racer', 'Pixel-art arcade racing · playable in 3D', '3d-racer'],
       ['➕ Your favourites', 'Edit the GAMES list in the source to add links', null]
     ];
@@ -674,8 +676,7 @@
       const cornerRadius = Math.max(1, Math.min(38 * FS, OP.w * .1, OP.h * .1));
       const screenPath = () => { c.beginPath(); c.roundRect(OP.x, OP.y, OP.w, OP.h, cornerRadius) };
       c.save(); screenPath(); c.clip();
-      if (SpaceCockpit.isActive()) SpaceCockpit.draw(c, sg, W, OP, SEP);
-      else if (ThreeDRacer.isActive()) ThreeDRacer.draw(c, sg, W, OP, SEP);
+      if (activeGame()) activeGame().draw(c, sg, W, OP, SEP);
       else if (wallpaperPic) drawPicWallpaper(c, wallpaperPic, OP, sg, W);
       else if (environment == 0) drawForrest(c, sg, W);
       else if (environment == 1) drawWindmill(c, sg, W);
@@ -688,15 +689,14 @@
       c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = 8; screenPath(); c.stroke();
       const appleTouch = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
       if (!appleTouch) { c.strokeStyle = 'rgba(255,220,170,.25)'; c.lineWidth = 3; c.strokeRect(6, 6, W - 12, H - 12) }
-      if (SpaceCockpit.isActive() || ThreeDRacer.isActive()) {
+      if (activeGame()) {
         c.save(); screenPath(); c.clip();
-        if (SpaceCockpit.isActive()) SpaceCockpit.drawForeground(c, sg, W, OP, SEP);
-        else ThreeDRacer.drawForeground(c, sg, W, OP, SEP);
+        activeGame().drawForeground(c, sg, W, OP, SEP);
         c.restore();
       }
 
       // icons
-      if (!SpaceCockpit.isActive() && !ThreeDRacer.isActive()) {
+      if (!activeGame()) {
       c.save(); c.translate(uox(.75, sg), 0); c.shadowColor = 'rgba(0,0,0,.7)'; c.shadowBlur = 8 * FS;
       const ic = (r, e, l, hot) => {
         const center = r.x + r.w / 2;
@@ -983,7 +983,7 @@
 
     function frame(now) {
       T = (now - t0) / 1000; const V = vps(); AUTO = (V[0].w / V[0].kx) / (V[0].h / V[0].ky);
-      if (SpaceCockpit.isActive() || ThreeDRacer.isActive()) { const dt = gameFrameTime ? (now - gameFrameTime) / 1000 : 0; (SpaceCockpit.isActive() ? SpaceCockpit : ThreeDRacer).update(dt, now); gameFrameTime = now }
+      if (activeGame()) { const dt = gameFrameTime ? (now - gameFrameTime) / 1000 : 0; activeGame().update(dt, now); gameFrameTime = now }
       else gameFrameTime = 0;
       motionX += (motionTargetX - motionX) * .12;
       motionY += (motionTargetY - motionY) * .12;
@@ -1156,20 +1156,21 @@
           const g = GAMES[k];
           if (g[2] == 'space-cockpit') { win = null; SpaceCockpit.enter() }
           else if (g[2] == '3d-racer') { win = null; ThreeDRacer.enter() }
+          else if (g[2] == '3d-tower-maze') { win = null; TowerMaze.enter() }
           else g[2] ? open(yt(g[2]), '_blank') : toast(g[1]);
         }
       }
     }
 
-    addEventListener('pointermove', e => { place(e); const game = SpaceCockpit.isActive() ? SpaceCockpit : ThreeDRacer.isActive() ? ThreeDRacer : null; game?.pointerMove(mx, my, e.pointerId, e.pointerType); if (dragControl) updatePlayerControl(dragControl) });
-    addEventListener('pointerup', e => { dragControl = null; (SpaceCockpit.isActive() ? SpaceCockpit : ThreeDRacer).pointerUp(e.pointerId) });
-    addEventListener('pointercancel', e => { dragControl = null; (SpaceCockpit.isActive() ? SpaceCockpit : ThreeDRacer).pointerUp(e.pointerId) });
+    addEventListener('pointermove', e => { place(e); activeGame()?.pointerMove(mx, my, e.pointerId, e.pointerType); if (dragControl) updatePlayerControl(dragControl) });
+    addEventListener('pointerup', e => { dragControl = null; activeGame()?.pointerUp(e.pointerId) });
+    addEventListener('pointercancel', e => { dragControl = null; activeGame()?.pointerUp(e.pointerId) });
     addEventListener('dragover', e => e.preventDefault());
     addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer?.files?.length) loadLocalPicFiles(e.dataTransfer.files) });
     cv.addEventListener('pointerdown', e => {
       place(e); buildUI(900 * A); const id = hit(activeSg);
-      if (SpaceCockpit.isActive() || ThreeDRacer.isActive()) {
-        const game = SpaceCockpit.isActive() ? SpaceCockpit : ThreeDRacer;
+      if (activeGame()) {
+        const game = activeGame();
         const W = 900 * A, OP = frameOpening(W);
         if (mx >= OP.x && mx <= OP.x + OP.w && my >= OP.y && my <= OP.y + OP.h) { game.pointerDown(mx, my, W, OP, SEP, e.pointerId, e.pointerType); return }
         if (!id || id[0] != 'm') return;
@@ -1179,9 +1180,9 @@
       else if (!id && win) act('x');
       else act(id);
     });
-    cv.addEventListener('click', e => { if (SpaceCockpit.isActive() || ThreeDRacer.isActive()) return; place(e); buildUI(900 * A); if (hit(activeSg) == 'motion') act('motion'); else if (tiltPending) togglePhoneMotion() });
+    cv.addEventListener('click', e => { if (activeGame()) return; place(e); buildUI(900 * A); if (hit(activeSg) == 'motion') act('motion'); else if (tiltPending) togglePhoneMotion() });
     addEventListener('keydown', e => {
-      const game = SpaceCockpit.isActive() ? SpaceCockpit : ThreeDRacer.isActive() ? ThreeDRacer : null;
+      const game = activeGame();
       if (game && game.keyDown(e.key)) { e.preventDefault(); return }
       if (e.key == 'f' || e.key == 'F') fs();
       else if (e.key == 'Escape') { if (win == 'player' && video) video.pause(); win = null }
@@ -1189,7 +1190,7 @@
       else if (win == 'viewer' && e.key == 'ArrowRight') act('picnext');
       else if (e.key >= '1' && e.key <= '6') setMode(+e.key - 1);
     });
-    addEventListener('keyup', e => { (SpaceCockpit.isActive() ? SpaceCockpit : ThreeDRacer).keyUp(e.key) });
+    addEventListener('keyup', e => { activeGame()?.keyUp(e.key) });
 
     const hadSettings = loadSettings();
     if (!hadSettings && /Quest|OculusBrowser|Pico|VR/i.test(navigator.userAgent)) { mode = 2; toast('VR browser detected: SBS Left/Right selected', 6000) }
