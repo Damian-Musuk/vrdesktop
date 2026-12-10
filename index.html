@@ -1,17 +1,37 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101923">
   <title>VR Desktop</title>
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="VR Desktop">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
-  <meta name="theme-color" content="#101923">
-  <meta name="claude:search"
-    content="A 3D desktop wallpaper web app: a procedural forest seen through a window frame with desktop icons, a clock and display settings in the My Computer window. Switch between flat, side-by-side, and anaglyph 3D modes.">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <style>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="VR Desktop">
+  <style>html,body{margin:0;height:100%;background:#000;color:#fff;font:16px system-ui,sans-serif}body{display:grid;place-items:center}</style>
+</head>
+<body>
+  <p id="status">Loading VR Desktop…</p>
+  <script>
+    (async () => {
+      try {
+        const source = 'https://raw.githubusercontent.com/Damian-Musuk/vrdesktop/e342506bab0e90e39eb43e5131bb5ffe4a3792f8/index.html';
+        const response = await fetch(source, { cache: 'no-store' });
+        if (!response.ok) throw new Error(`Could not load the app source (${response.status}).`);
+        let html = await response.text();
+        const appLinks = `\n  <meta name="theme-color" content="#101923">\n  <link rel="manifest" href="manifest.webmanifest">\n  <link rel="icon" href="icon.svg" type="image/svg+xml">\n  <link rel="apple-touch-icon" href="icon.svg">\n  <meta name="apple-mobile-web-app-capable" content="yes">\n  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n  <meta name="apple-mobile-web-app-title" content="VR Desktop">`;
+        html = html.replace('</head>', `${appLinks}\n</head>`);
+        document.open();
+        document.write(html);
+        document.close();
+      } catch (error) {
+        const status = document.getElementById('status');
+        status.textContent = `VR Desktop could not load. Check your internet connection and reload. ${error.message}`;
+      }
+    })();
+  </script>
+</body>
+</html>
