@@ -42,6 +42,12 @@
   <script>
     const cv = document.getElementById('c'), cx = cv.getContext('2d');
     const OA = document.createElement('canvas'), OB = document.createElement('canvas'), oa = OA.getContext('2d'), ob = OB.getContext('2d');
+    const APPLE_WEB_APP = (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches) &&
+      (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+    if (APPLE_WEB_APP) {
+      document.documentElement.style.background = 'linear-gradient(180deg, #7a5030, #35200f)';
+      document.body.style.background = 'linear-gradient(180deg, #7a5030, #35200f)';
+    }
     let CW, CH, DPR;
     function resize() { DPR = Math.min(devicePixelRatio || 1, 2); CW = cv.width = OA.width = OB.width = innerWidth * DPR | 0; CH = cv.height = OA.height = OB.height = innerHeight * DPR | 0 }
     addEventListener('resize', resize); resize();
@@ -664,7 +670,9 @@
 
     function eye(c, sg, W) {
       const H = 900, OP = frameOpening(W), phone = phoneLayout(), landscapePhone = phone && innerWidth > innerHeight;
-      c.save(); c.beginPath(); c.rect(OP.x, OP.y, OP.w, OP.h); c.clip();
+      const cornerRadius = Math.max(1, Math.min(38 * FS, OP.w * .1, OP.h * .1));
+      const screenPath = () => { c.beginPath(); c.roundRect(OP.x, OP.y, OP.w, OP.h, cornerRadius) };
+      c.save(); screenPath(); c.clip();
       if (SpaceCockpit.isActive()) SpaceCockpit.draw(c, sg, W, OP, SEP);
       else if (ThreeDRacer.isActive()) ThreeDRacer.draw(c, sg, W, OP, SEP);
       else if (wallpaperPic) drawPicWallpaper(c, wallpaperPic, OP, sg, W);
@@ -675,12 +683,16 @@
       c.restore();
 
       // window frame (at screen plane)
-      let g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#7a5030'); g.addColorStop(1, '#35200f'); c.fillStyle = g; c.beginPath(); c.rect(0, 0, W, H); c.rect(OP.x, OP.y, OP.w, OP.h); c.fill('evenodd');
-      c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = 8; c.strokeRect(OP.x, OP.y, OP.w, OP.h);
+      let g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#7a5030'); g.addColorStop(1, '#35200f'); c.fillStyle = g; c.beginPath(); c.rect(0, 0, W, H); c.roundRect(OP.x, OP.y, OP.w, OP.h, cornerRadius); c.fill('evenodd');
+      c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = 8; screenPath(); c.stroke();
       const appleTouch = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
       if (!appleTouch) { c.strokeStyle = 'rgba(255,220,170,.25)'; c.lineWidth = 3; c.strokeRect(6, 6, W - 12, H - 12) }
-      if (SpaceCockpit.isActive()) SpaceCockpit.drawForeground(c, sg, W, OP, SEP);
-      else if (ThreeDRacer.isActive()) ThreeDRacer.drawForeground(c, sg, W, OP, SEP);
+      if (SpaceCockpit.isActive() || ThreeDRacer.isActive()) {
+        c.save(); screenPath(); c.clip();
+        if (SpaceCockpit.isActive()) SpaceCockpit.drawForeground(c, sg, W, OP, SEP);
+        else ThreeDRacer.drawForeground(c, sg, W, OP, SEP);
+        c.restore();
+      }
 
       // icons
       if (!SpaceCockpit.isActive() && !ThreeDRacer.isActive()) {
@@ -845,7 +857,12 @@
 
     function fit(v) { const vw = v.w / v.kx, vh = v.h / v.ky; let sw, sh; if (vw / vh > A) { sh = vh; sw = vh * A } else { sw = vw; sh = vw / A } return { k: sh / 900, sx: (vw - sw) / 2, sy: (vh - sh) / 2 } }
     function view(c, v, sg) {
-      c.save(); c.beginPath(); c.rect(v.x, v.y, v.w, v.h); c.clip(); c.fillStyle = '#000'; c.fillRect(v.x, v.y, v.w, v.h); const f = fit(v);
+      c.save(); c.beginPath(); c.rect(v.x, v.y, v.w, v.h); c.clip();
+      if (APPLE_WEB_APP) {
+        const wood = c.createLinearGradient(0, v.y, 0, v.y + v.h);
+        wood.addColorStop(0, '#7a5030'); wood.addColorStop(1, '#35200f'); c.fillStyle = wood;
+      } else c.fillStyle = '#000';
+      c.fillRect(v.x, v.y, v.w, v.h); const f = fit(v);
       c.translate(v.x + f.sx * v.kx, v.y + f.sy * v.ky); c.scale(f.k * v.kx, f.k * v.ky); eye(c, sg, 900 * A); c.restore()
     }
     function tint(c, col) { c.globalCompositeOperation = 'multiply'; c.fillStyle = col; c.fillRect(0, 0, CW, CH); c.globalCompositeOperation = 'source-over' }
