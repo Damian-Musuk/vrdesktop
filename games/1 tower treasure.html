@@ -540,19 +540,15 @@
       ],
       maze: {
         rings: 3,
+        // Every ring opening lines up with all three doors, creating clear,
+        // continuous radial routes from Door 1 to Door 2 or Door 3.
         ringGaps: [
-          [40, 220],
-          [110, 310],
+          [245, 65, 155],
+          [245, 65, 155],
           [245, 65, 155]
         ],
-        radialWalls: [
-          { ring: 2, angleDeg: 15 },
-          { ring: 2, angleDeg: 115 },
-          { ring: 2, angleDeg: 200 },
-          { ring: 1, angleDeg: 45 },
-          { ring: 1, angleDeg: 215 },
-          { ring: 0, angleDeg: 130 }
-        ],
+        // Maze 2 is intentionally free of radial divider walls.
+        radialWalls: [],
         collected: false
       }
     },
