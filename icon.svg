@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#172b46"/><stop offset="1" stop-color="#f2a66f"/></linearGradient>
+    <linearGradient id="wood" x2="0" y2="1"><stop stop-color="#a56d3e"/><stop offset="1" stop-color="#4b2d1d"/></linearGradient>
+    <linearGradient id="hill" x2="0" y2="1"><stop stop-color="#35614b"/><stop offset="1" stop-color="#102d25"/></linearGradient>
+    <clipPath id="screen"><rect x="90" y="78" width="332" height="300" rx="22"/></clipPath>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#101923"/>
+  <rect x="64" y="52" width="384" height="360" rx="42" fill="url(#wood)"/>
+  <g clip-path="url(#screen)">
+    <rect x="90" y="78" width="332" height="300" fill="url(#sky)"/>
+    <circle cx="326" cy="157" r="39" fill="#ffe5a7"/>
+    <path d="M90 270 164 190l54 64 68-96 136 120v100H90Z" fill="#647d7b"/>
+    <path d="m90 300 94-82 65 77 69-87 104 89v81H90Z" fill="#354f48"/>
+    <path d="M90 308q92-56 172 1t160-4v73H90Z" fill="url(#hill)"/>
+    <path d="M90 341q88-44 168 1t164-2v38H90Z" fill="#193c2c"/>
+    <g fill="#102a21">
+      <path d="m116 318 24-76 24 76h-15v25h-18v-25Z"/><path d="m354 326 22-68 22 68h-14v23h-16v-23Z"/>
+    </g>
+    <path d="M90 348h332v30H90z" fill="#6c452c" opacity=".8"/>
+  </g>
+  <rect x="78" y="66" width="356" height="324" rx="30" fill="none" stroke="#e8bd83" stroke-width="12"/>
+  <path d="M52 419h408l-37 40H89z" fill="#d5a56d"/>
+  <path d="M201 459h110l20 18H181z" fill="#9c7048"/>
+  <circle cx="414" cy="79" r="8" fill="#ffe3ad"/>
+</svg>
