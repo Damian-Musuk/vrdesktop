@@ -189,31 +189,46 @@
       poly(c, [[farX, roadTop], [farX + side * w * 0.004, roadTop], [nearX + side * w * 0.008, roadBottom], [nearX, roadBottom]], 'rgba(235,232,217,.48)');
     }
 
-    // Show the figure-eight crossing as a side road approaching the car.
-    const crossingOffset = raceProgress - Math.round(raceProgress * 2) / 2;
-    const crossingDepth = 0.96 + crossingOffset * 3.84;
-    const crossingY = crossingDepth <= 1
-      ? roadTop + (roadBottom - roadTop) * depth(crossingDepth)
-      : roadBottom + (crossingDepth - 1) * h * 2.5;
-    const visibleDepth = clamp(crossingDepth, 0, 1);
-    const crossingH = h * (0.012 + visibleDepth * 0.055);
+    // A broad cross street intersects the road in front of the player.
+    // Its junction flares follow the main road's perspective width.
+    const crossingY = horizon + h * 0.57;
+    const crossingH = h * 0.105;
     const crossingTop = crossingY - crossingH * 0.5;
+    const junctionDepth = clamp((crossingY - roadTop) / (roadBottom - roadTop), 0, 1);
+    const junctionHalf = topHalf + (bottomHalf - topHalf) * depth(junctionDepth);
     c.save();
     c.beginPath(); c.rect(x, y, w, H - y); c.clip();
-    c.fillStyle = '#62636b';
+    // Cross street surface, then grass corner islands create a clear flared junction.
+    c.fillStyle = '#4b4e59';
     c.fillRect(x, crossingTop, w, crossingH);
-    c.fillStyle = 'rgba(238,235,222,.7)';
-    c.fillRect(x, crossingTop, w, Math.max(1, h * 0.002));
-    c.fillRect(x, crossingTop + crossingH - Math.max(1, h * 0.002), w, Math.max(1, h * 0.002));
-    // Three horizontal dashed lane markings move down with the crossing.
-    c.fillStyle = 'rgba(238,235,222,.88)';
-    const dashW = Math.max(4, w * (0.014 + visibleDepth * 0.008));
-    const dashGap = dashW * 0.72;
-    for (let lane = 0; lane < 3; lane++) {
-      const dashY = crossingY + (lane - 1) * crossingH * 0.28;
-      for (let dx = x + ((lane * (dashW + dashGap)) % (dashW + dashGap)); dx < x + w; dx += dashW + dashGap) {
-        c.fillRect(dx, dashY - Math.max(1, h * 0.002), dashW, Math.max(2, h * 0.004));
-      }
+    const corner = h * 0.09;
+    c.fillStyle = '#88b948';
+    for (const side of [-1, 1]) {
+      const edge = mid + side * junctionHalf;
+      c.beginPath();
+      c.moveTo(edge, crossingTop);
+      c.lineTo(edge + side * corner * 1.45, crossingTop + crossingH * 0.12);
+      c.quadraticCurveTo(edge + side * corner * 2.0, crossingY, edge + side * corner * 1.45, crossingTop + crossingH * 0.88);
+      c.lineTo(edge, crossingTop + crossingH);
+      c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(235,232,217,.7)'; c.lineWidth = Math.max(2, h * 0.008);
+      c.beginPath(); c.moveTo(edge, crossingTop + crossingH);
+      c.quadraticCurveTo(edge + side * corner * 1.9, crossingY, edge, crossingTop);
+      c.stroke();
+    }
+    // Two broken center lines across the cross street and a stop line at each approach.
+    c.strokeStyle = 'rgba(238,235,222,.86)';
+    c.lineWidth = Math.max(1.5, h * 0.003);
+    c.setLineDash([w * 0.018, w * 0.014]);
+    for (const yy of [crossingTop + crossingH * 0.23, crossingTop + crossingH * 0.77]) {
+      c.beginPath(); c.moveTo(x, yy); c.lineTo(x + w, yy); c.stroke();
+    }
+    c.setLineDash([]);
+    c.lineWidth = Math.max(2, h * 0.004);
+    for (const side of [-1, 1]) {
+      const stopY = side < 0 ? crossingTop + crossingH * 0.77 : crossingTop + crossingH * 0.23;
+      const stopHalf = junctionHalf * 0.87;
+      c.beginPath(); c.moveTo(mid - stopHalf, stopY); c.lineTo(mid + stopHalf, stopY); c.stroke();
     }
     c.restore();
 
