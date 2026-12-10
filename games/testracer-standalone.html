@@ -1,0 +1,711 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>3D Racer test</title>
+<meta name="claude:search" content="Test page for a pseudo-3D arcade racing game drawn on a canvas. Drive a yellow car down a three-lane road with moving lane markings and crossroads that slide toward you. Controls: arrow keys or WASD, shift for turbo, or touch buttons.">
+<style>
+  html, body { margin: 0; height: 100%; background: #10141c; overflow: hidden; touch-action: none; }
+  canvas { display: block; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<script>
+// Show problems on screen instead of failing silently.
+function showProblem(msg) {
+  let el = document.getElementById('problem');
+  if (!el) {
+    el = document.createElement('pre');
+    el.id = 'problem';
+    el.style.cssText = 'position:fixed;left:0;right:0;top:0;margin:0;padding:12px;background:#7a1f1f;color:#fff;font:13px/1.4 monospace;white-space:pre-wrap;z-index:9';
+    document.body.appendChild(el);
+  }
+  el.textContent += msg + '\n';
+}
+addEventListener('error', e => showProblem('Error: ' + e.message + (e.lineno ? ' (line ' + e.lineno + ')' : '')));
+</script>
+
+<!-- Your game module -->
+<script>
+(() => {
+  'use strict';
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const colors = ['#ffe34d', '#48b9ef', '#ff5e65', '#6ee38a', '#c685ff', '#ff9e43', '#46e0d0', '#f26bb4'];
+
+  // Shared by the road drawing and the collision logic, so what you see is what can hit you.
+  const SCROLL = 3.2;        // how far road features slide in depth (z) per 1.0 of race progress
+  const CROSS_ZONE = 0.014;  // progress distance either side of a crossing where a crash is possible
+
+  let active = false, phase = 'title', clock = 0, goTime = 0, roadTravel = 0, steer = 0, speed = 0,
+    playerLane = 0, turbo = 1, damage = 0, flash = 0, mountainSway = 0,
+    raceProgress = -0.012, racePosition = 1, winner = 0, layout = null;
+
+  const keys = new Set(), cars = [], rivals = [], held = new Map();
+
+  const shift = (z, sg, sep) => ((0.5 - z) * sg * sep * 1.22);
+
+  function enter() { active = true; phase = 'title'; clock = 0; keys.clear(); held.clear(); }
+  function exit() { active = false; keys.clear(); held.clear(); }
+
+  function reset() {
+    clock = 0; goTime = 0; roadTravel = 0; steer = 0; speed = 0; playerLane = 0;
+    turbo = 1; damage = 0; flash = 0; mountainSway = 0; raceProgress = -0.012;
+    racePosition = 1; winner = 0; cars.length = 0; rivals.length = 0;
+
+    for (let i = 0; i < 7; i++) {
+      cars.push({ z: 0.12 + i * 0.115, lane: [-0.58, 0.05, 0.58][i % 3], color: colors[i + 1], hit: false, cruise: 0.055 + Math.random() * 0.08 });
+    }
+    for (let i = 0; i < 7; i++) {
+      rivals.push({
+        number: i + 2, progress: -0.035 - i * 0.012, lane: (i % 3) - 1, targetLane: (i % 3) - 1,
+        pace: 0.030 + (i % 4) * 0.0014, boost: 0.7, boosting: false, boostTime: 0,
+        cooldown: 2 + i * 0.73, phase: i * 1.71
+      });
+    }
+    phase = 'lights';
+  }
+
+  // Road depth curve: z = 0 is the far end of the road, z = 1 the bottom of the screen.
+  // depthRaw is not clamped, so things at z > 1 keep sliding off the bottom of the screen.
+  function depthRaw(z) { return (Math.exp(3.2 * z) - 1) / (Math.exp(3.2) - 1); }
+  function depthInv(p) { return Math.log(1 + p * (Math.exp(3.2) - 1)) / 3.2; }
+  function depth(z) { return depthRaw(clamp(z, 0, 1)); }
+
+  // Figure-8 curve that matches the mini-map
+  function curveAt(z) {
+    const t = (roadTravel * 0.9 + z * 1.6) % (Math.PI * 2);
+    return Math.sin(t) * 0.34 + Math.sin(t * 2) * 0.19;
+  }
+
+  function hillAt() { return Math.sin(roadTravel * 0.065) * 0.055 + Math.sin(roadTravel * 0.023 + 1) * 0.025; }
+
+  function participants() {
+    return [{ number: 1, progress: raceProgress, lane: clamp(Math.round(playerLane * 1.4), -1, 1) },
+    ...rivals.map(a => ({ number: a.number, progress: a.progress, lane: Math.round(a.lane) }))];
+  }
+
+  function crossing(progress) {
+    const phase = ((progress % 1) + 1) % 1;
+    const nearStart = Math.min(phase, 1 - phase);
+    const nearHalf = Math.abs(phase - 0.5);
+    return nearStart < nearHalf ? { id: 0, distance: nearStart } : { id: 1, distance: nearHalf };
+  }
+
+  function update(dt) {
+    if (!active) return;
+    dt = Math.min(dt, 0.05);
+    clock += dt;
+    if (phase === 'lights') { if (clock > 4.2) { phase = 'race'; goTime = clock; } return; }
+    if (phase !== 'race') return;
+
+    const accel = keys.has('accel'), brake = keys.has('brake'), boost = keys.has('turbo') && turbo > 0;
+    const max = boost ? 1.7 : 1;
+    speed = clamp(speed + (accel ? 1.15 : -0.19) * dt - (brake ? 1.9 * dt : 0), 0, max);
+    if (boost) { turbo = Math.max(0, turbo - dt * 0.34); speed = Math.min(max, speed + dt * 0.75); }
+    else turbo = Math.min(1, turbo + dt * 0.045);
+
+    const steeringInput = speed > 0 ? Number(keys.has('left')) - Number(keys.has('right')) : 0;
+    steer += (steeringInput - steer) * Math.min(1, dt * 8);
+    if (speed > 0) playerLane = clamp(playerLane - steer * dt * (0.45 + speed * 0.72), -0.72, 0.72);
+    roadTravel += speed * dt * 0.12;
+
+    const oldPlayer = raceProgress;
+    raceProgress += speed * 0.034 * dt;
+
+    let field = participants();
+    for (const ai of rivals) {
+      const currentLane = Math.round(ai.lane);
+      const blocked = field.some(p => p.number !== ai.number && p.lane === currentLane && Math.abs(p.progress - ai.progress) < 0.052);
+      if (blocked) {
+        const open = [-1, 0, 1].filter(l => l !== currentLane && field.every(p => p.number === ai.number || p.lane !== l || Math.abs(p.progress - ai.progress) >= 0.065));
+        if (open.length) ai.targetLane = open[(ai.number + Math.floor(clock * 1.6)) % open.length];
+      } else if (currentLane !== 0 && field.every(p => p.number === ai.number || p.lane !== 0 || Math.abs(p.progress - ai.progress) >= 0.065)) {
+        ai.targetLane = 0;
+      }
+      ai.lane += (ai.targetLane - ai.lane) * Math.min(1, dt * 2.2);
+      ai.cooldown -= dt;
+      if (!ai.boosting && ai.cooldown <= 0 && ai.boost > 0.12) {
+        ai.boosting = true; ai.boostTime = 1.1 + (Math.sin(ai.phase) * 0.5 + 0.5) * 1.3;
+      }
+      let pace = ai.pace;
+      if (ai.boosting) {
+        pace += 0.014; ai.boost = Math.max(0, ai.boost - dt * 0.42); ai.boostTime -= dt;
+        if (ai.boostTime <= 0 || ai.boost <= 0) { ai.boosting = false; ai.cooldown = 3.5 + (Math.sin(ai.phase + clock) * 0.5 + 0.5) * 4; }
+      } else ai.boost = Math.min(0.7, ai.boost + dt * 0.045);
+      if (blocked && Math.round(ai.targetLane) === currentLane) pace *= 0.68;
+      ai.progress += pace * (1 + Math.sin(clock * 0.31 + ai.phase) * 0.035) * dt;
+      field = participants();
+    }
+
+    const playerCross = crossing(raceProgress), wasCross = crossing(oldPlayer);
+    if (playerCross.distance < CROSS_ZONE && (wasCross.id === playerCross.id || wasCross.distance < CROSS_ZONE)) {
+      const crash = participants().some(p => p.number !== 1 && Math.abs(p.lane - participants()[0].lane) <= 1 &&
+        crossing(p.progress).id !== playerCross.id && crossing(p.progress).distance < CROSS_ZONE);
+      if (crash) { speed = 0; phase = 'crash'; keys.clear(); held.clear(); return; }
+    }
+
+    const standings = participants().sort((a, b) => b.progress - a.progress);
+    racePosition = standings.findIndex(r => r.number === 1) + 1;
+
+    damage = Math.max(0, damage - dt * 0.012);
+
+    const finisher = participants().filter(r => r.progress >= 3).sort((a, b) => a.progress - b.progress)[0];
+    if (finisher) { winner = finisher.number; phase = 'finished'; keys.clear(); held.clear(); }
+
+    mountainSway += (-curveAt(0.85) * 1.1 - mountainSway) * (1 - Math.exp(-dt * 1.4));
+  }
+
+  function poly(c, p, color) {
+    c.beginPath(); c.moveTo(p[0][0], p[0][1]);
+    for (let i = 1; i < p.length; i++) c.lineTo(p[i][0], p[i][1]);
+    c.closePath(); c.fillStyle = color; c.fill();
+  }
+
+  function car(c, x, y, w, h, color, player = false, bank = 0) {
+    c.save(); c.translate(x, y); c.rotate(bank * 0.13);
+    c.fillStyle = 'rgba(0,0,0,.36)'; c.fillRect(-w * 0.56, h * 0.65, w * 1.12, h * 0.2);
+    c.fillStyle = '#171a23';
+    c.fillRect(-w * 0.48, h * 0.38, w * 0.18, h * 0.35);
+    c.fillRect(w * 0.3, h * 0.38, w * 0.18, h * 0.35);
+    poly(c, [[-w * 0.5, h * 0.3], [-w * 0.43, -h * 0.09], [-w * 0.24, -h * 0.32], [w * 0.2, -h * 0.32], [w * 0.43, -h * 0.06], [w * 0.52, h * 0.3], [w * 0.43, h * 0.54], [-w * 0.43, h * 0.54]], color);
+    poly(c, [[-w * 0.29, -h * 0.08], [-w * 0.16, -h * 0.26], [w * 0.16, -h * 0.26], [w * 0.3, -h * 0.07]], '#94c8d1');
+    c.fillStyle = player ? '#f7d64c' : '#ff786a';
+    c.fillRect(-w * 0.39, h * 0.28, w * 0.16, h * 0.12);
+    c.fillRect(w * 0.23, h * 0.28, w * 0.16, h * 0.12);
+    if (player) {
+      c.fillStyle = '#f6d54b'; c.fillRect(-w * 0.11, -h * 0.31, w * 0.22, h * 0.83);
+      c.fillStyle = '#283042'; c.fillRect(-w * 0.26, h * 0.46, w * 0.52, h * 0.08);
+    }
+    c.restore();
+  }
+
+  function draw(c, sg, W, OP, sep = 34) {
+    layout = { OP, W, sep };
+    const { x, y, w, h } = OP, H = y + h, horizon = y + h * 0.37, mid = x + w * 0.5;
+
+    const sky = c.createLinearGradient(0, y, 0, horizon);
+    sky.addColorStop(0, '#168de1'); sky.addColorStop(1, '#f3ba83');
+    c.fillStyle = sky; c.fillRect(x, y, w, horizon - y);
+    c.fillStyle = '#88b948'; c.fillRect(x, horizon, w, H - horizon);
+
+    const roadTop = horizon + h * 0.12, roadBottom = H;
+    const topHalf = w * 0.045, bottomHalf = w * 0.46;
+    const roadLeft = mid - topHalf, roadRight = mid + topHalf;
+    const bottomLeft = mid - bottomHalf, bottomRight = mid + bottomHalf;
+
+    // Road position for a depth fraction p (0 = far end of the road, 1 = bottom of the screen).
+    const yAt = p => roadTop + (roadBottom - roadTop) * p;
+    const halfAt = p => topHalf + (bottomHalf - topHalf) * p;
+
+    // Straight road with a soft center highlight and shaded edges for depth.
+    poly(c, [[roadLeft, roadTop], [roadRight, roadTop], [bottomRight, roadBottom], [bottomLeft, roadBottom]], '#4b4e59');
+    const shade = c.createLinearGradient(bottomLeft, 0, bottomRight, 0);
+    shade.addColorStop(0, 'rgba(12,15,23,.22)');
+    shade.addColorStop(0.5, 'rgba(255,255,255,.035)');
+    shade.addColorStop(1, 'rgba(12,15,23,.22)');
+    c.fillStyle = shade;
+    poly(c, [[roadLeft, roadTop], [roadRight, roadTop], [bottomRight, roadBottom], [bottomLeft, roadBottom]], shade);
+
+    // ---- Crossroads --------------------------------------------------------------------
+    // The junction lives in the same depth space (z) and moves at the same rate (SCROLL) as the
+    // lane dashes, so it slides down in step with the white lines. A crossing sits every 0.5 of
+    // race progress. Its length matches the crash zone, so the player's car overlaps the junction
+    // exactly when a crossing collision is possible.
+    const playerY = H - h * 0.15;
+    const zPlayer = depthInv((playerY - roadTop) / (roadBottom - roadTop));
+    const sinceCross = ((raceProgress % 0.5) + 0.5) % 0.5;      // progress since the last crossing
+    const jLen = 2 * CROSS_ZONE * SCROLL;
+    let hasJunction = false, jA = 0, jB = 0;                     // near/far z edges of the junction
+    for (const d of [-sinceCross, 0.5 - sinceCross]) {           // the one behind us, then the next one ahead
+      const zc = zPlayer - SCROLL * d;
+      if (zc + jLen / 2 > 0 && zc - jLen / 2 < 1) { hasJunction = true; jA = zc - jLen / 2; jB = zc + jLen / 2; }
+    }
+
+    if (hasJunction) {
+      const pTop = jA > 0 ? depthRaw(jA) : 0, pBot = depthRaw(jB);
+      const yTop = yAt(pTop), yBot = Math.max(yAt(pBot), yTop + 1.5);   // always at least a thin line
+
+      c.save();
+      c.beginPath(); c.rect(x, y, w, h); c.clip();
+
+      // Cross street: full width. Its thickness comes from depth, so it starts as a hairline,
+      // then grows exponentially as it approaches.
+      c.fillStyle = '#4b4e59';
+      c.fillRect(x, yTop, w, yBot - yTop);
+
+      // Solid edge lines along the far and near side, running out from the main road.
+      c.fillStyle = 'rgba(235,232,217,.7)';
+      for (const [edgeY, edgeP, show] of [[yTop, pTop, jA > 0], [yBot, pBot, jB < 1]]) {
+        if (!show) continue;
+        const t = Math.max(1, h * 0.007 * edgeP), inner = halfAt(edgeP);
+        c.fillRect(x, edgeY - t / 2, Math.max(0, mid - inner - x), t);
+        c.fillRect(mid + inner, edgeY - t / 2, Math.max(0, x + w - mid - inner), t);
+      }
+
+      // 3 lanes = 2 dashed dividers at 1/3 and 2/3 of the junction's depth. The far lane is the
+      // thinnest and the near lane the widest, and the lines spread apart as it approaches.
+      c.fillStyle = '#e8e5d9';
+      for (const f of [1 / 3, 2 / 3]) {
+        const z = jA + (jB - jA) * f;
+        if (z <= 0 || z >= 1) continue;
+        const p = depthRaw(z), ly = yAt(p), inner = halfAt(p);
+        const dash = Math.max(w * 0.06 * p, 2), gap = Math.max(w * 0.045 * p, 1.5);
+        const t = Math.max(1, h * 0.006 * p);
+        for (let d = inner; d < w / 2; d += dash + gap) {
+          const len = Math.min(dash, w / 2 - d);
+          c.fillRect(mid + d, ly - t / 2, len, t);          // right of the main road
+          c.fillRect(mid - d - len, ly - t / 2, len, t);    // mirrored on the left
+        }
+      }
+      c.restore();
+    }
+
+    // Lane dashes flow toward the player in step with race progress.
+    const scroll = ((raceProgress * SCROLL) % 1 + 1) % 1;
+    for (const divider of [-1 / 3, 1 / 3]) {
+      for (let i = 0; i < 14; i++) {
+        const z = (i / 14 + scroll) % 1;
+        const z2 = Math.min(1, z + 0.035);
+        if (hasJunction && z < jB && z2 > jA) continue;     // no dashes inside the junction
+        const perspective = depth(z), perspective2 = depth(z2);
+        const yy1 = roadTop + (roadBottom - roadTop) * perspective;
+        const yy2 = roadTop + (roadBottom - roadTop) * perspective2;
+        const half1 = topHalf + (bottomHalf - topHalf) * perspective;
+        const half2 = topHalf + (bottomHalf - topHalf) * perspective2;
+        const xx1 = mid + half1 * divider, xx2 = mid + half2 * divider;
+        const thickness1 = w * (0.0012 + perspective * 0.0035);
+        const thickness2 = w * (0.0012 + perspective2 * 0.0035);
+        poly(c, [[xx1 - thickness1, yy1], [xx1 + thickness1, yy1], [xx2 + thickness2, yy2], [xx2 - thickness2, yy2]], '#e8e5d9');
+      }
+    }
+
+    // Subtle road-edge lines reinforce the perspective without roadside props.
+    // They are broken where the cross street passes through.
+    const edgeLine = (side, p0, p1) => {
+      if (p1 <= p0) return;
+      const w0 = w * (0.004 + 0.004 * p0), w1 = w * (0.004 + 0.004 * p1);
+      const x0 = mid + side * halfAt(p0), x1 = mid + side * halfAt(p1);
+      poly(c, [[x0, yAt(p0)], [x0 + side * w0, yAt(p0)], [x1 + side * w1, yAt(p1)], [x1, yAt(p1)]], 'rgba(235,232,217,.48)');
+    };
+    for (const side of [-1, 1]) {
+      if (!hasJunction) { edgeLine(side, 0, 1); continue; }
+      edgeLine(side, 0, jA > 0 ? depthRaw(jA) : 0);
+      edgeLine(side, Math.min(depthRaw(jB), 1), 1);
+    }
+
+    // Player car - Yellow (#1), kept level on the road.
+    const playerScale = 0.012 + 0.12 * depth(1);
+    const pw = w * playerScale, ph = h * playerScale * 1.08;
+    const px = mid + bottomHalf * playerLane;
+    car(c, px, playerY, pw, ph, '#ffe34d', true);
+
+    hud(c, x, y, w, h);
+    drawRaceWidgets(c, OP);
+    if (phase === 'lights') drawLights(c, x, y, w, h, clock);
+  }
+
+  function hud(c, x, y, w, h) {
+    c.save(); c.font = `bold ${Math.max(12, w * 0.022)}px monospace`;
+    c.textBaseline = 'top'; c.textAlign = 'left'; c.lineWidth = 4;
+    c.strokeStyle = '#28212a'; c.fillStyle = '#fff';
+    const lap = clamp(Math.floor(raceProgress) + 1, 1, 3);
+    const label = `LAP ${lap}/3`;
+    c.strokeText(label, x + 12, y + 12); c.fillText(label, x + 12, y + 12);
+    drawRaceOrder(c, x, y, w, h);
+    if (damage) { c.fillStyle = `rgba(255,35,24,${damage * 0.18})`; c.fillRect(x, y, w, h); }
+    c.restore();
+  }
+
+  function drawRaceOrder(c, x, y, w, h) {
+    const order = participants().sort((a, b) => b.progress - a.progress);
+    const rowH = Math.max(15, Math.min(22, h * 0.035));
+    const boxW = Math.min(w * 0.22, 170);
+    const bx = x + w - boxW - 12, by = y + 12;
+    c.save(); c.fillStyle = 'rgba(13,20,31,.74)';
+    c.beginPath(); c.roundRect(bx, by, boxW, rowH * 9, 8); c.fill();
+    c.textBaseline = 'middle'; c.textAlign = 'left';
+    c.font = `bold ${Math.max(10, rowH * 0.58)}px sans-serif`;
+    c.fillStyle = '#fff'; c.fillText('RACE ORDER', bx + 8, by + rowH * 0.55);
+    order.forEach((r, i) => {
+      const yy = by + rowH * (i + 1.5);
+      c.fillStyle = colors[r.number - 1];
+      c.beginPath(); c.arc(bx + 13, yy, Math.max(3, rowH * 0.23), 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#fff'; c.fillText(`${i + 1}.  ${r.number}`, bx + 23, yy);
+    });
+    c.restore();
+  }
+
+  function drawLights(c, x, y, w, h, t) {
+    const cx = x + w / 2, cy = y + h * 0.4;
+    c.fillStyle = 'rgba(14,18,28,.75)';
+    c.fillRect(cx - w * 0.16, cy - h * 0.08, w * 0.32, h * 0.19);
+    for (let i = 0; i < 3; i++) {
+      c.beginPath(); c.arc(cx + (i - 1) * w * 0.085, cy, w * 0.024, 0, Math.PI * 2);
+      c.fillStyle = t > i * 1.15 ? '#4a251f' : '#f3372d'; c.fill();
+      c.strokeStyle = '#fff0ce'; c.lineWidth = 2; c.stroke();
+    }
+    c.textAlign = 'center'; c.font = `bold ${w * 0.055}px monospace`;
+    c.lineWidth = 5; c.strokeStyle = '#24151a'; c.fillStyle = '#fff';
+    const s = t < 3.6 ? 'GET READY' : t < 4.2 ? 'GO!' : 'RACE!';
+    c.strokeText(s, cx, cy + h * 0.12); c.fillText(s, cx, cy + h * 0.12);
+  }
+
+  function drawForeground(c, sg, W, OP) {
+    if (phase === 'title') {
+      c.fillStyle = 'rgba(7,14,24,.78)';
+      c.fillRect(OP.x, OP.y + OP.h * 0.34, OP.w, OP.h * 0.34);
+      c.textAlign = 'center'; c.fillStyle = '#ffe56d';
+      c.font = `bold ${Math.max(25, OP.w * 0.065)}px monospace`;
+      c.fillText('3D RACER', OP.x + OP.w / 2, OP.y + OP.h * 0.44);
+      c.fillStyle = '#fff'; c.font = `${Math.max(13, OP.w * 0.025)}px sans-serif`;
+      c.fillText('Tap START · steer · accelerate · brake · turbo', OP.x + OP.w / 2, OP.y + OP.h * 0.51);
+      button(c, 'START', OP.x + OP.w * 0.39, OP.y + OP.h * 0.55, OP.w * 0.22, OP.h * 0.075);
+    } else if (phase === 'pause') {
+      c.fillStyle = 'rgba(0,0,0,.68)';
+      c.fillRect(OP.x, OP.y + OP.h * 0.42, OP.w, OP.h * 0.15);
+      c.fillStyle = '#fff'; c.textAlign = 'center';
+      c.font = `bold ${OP.w * 0.045}px monospace`;
+      c.fillText('PAUSED · TAP TO RESUME', OP.x + OP.w / 2, OP.y + OP.h * 0.51);
+    } else if (phase === 'finished' || phase === 'crash') {
+      c.fillStyle = 'rgba(5,10,18,.82)';
+      c.fillRect(OP.x + OP.w * 0.2, OP.y + OP.h * 0.36, OP.w * 0.6, OP.h * 0.3);
+      c.textAlign = 'center';
+      c.fillStyle = phase === 'crash' ? '#ff6868' : winner === 1 ? '#ffe34d' : '#fff';
+      c.font = `bold ${Math.max(20, OP.w * 0.045)}px monospace`;
+      const result = phase === 'crash' ? '💥 CRASH! GAME OVER' : winner === 1 ? '🏁 YOU WIN!' : `🏁 CAR ${winner} WINS`;
+      c.fillText(result, OP.x + OP.w * 0.5, OP.y + OP.h * 0.43);
+      c.fillStyle = '#fff'; c.font = `bold ${Math.max(14, OP.w * 0.025)}px monospace`;
+      c.fillText(phase === 'crash' ? 'CROSSING COLLISION' : `FINAL POSITION ${racePosition}/8`, OP.x + OP.w * 0.5, OP.y + OP.h * 0.5);
+      button(c, 'RESTART RACE', OP.x + OP.w * 0.35, OP.y + OP.h * 0.55, OP.w * 0.3, OP.h * 0.075);
+    }
+    if (phase === 'race') { drawTouchControls(c, OP); drawRestart(c, OP); }
+  }
+
+  function button(c, label, x, y, w, h, selected = false) {
+    c.save();
+    c.fillStyle = selected ? 'rgba(255,207,82,.94)' : 'rgba(18,26,39,.82)';
+    c.strokeStyle = selected ? '#fff0b8' : 'rgba(255,255,255,.9)';
+    c.lineWidth = 2; c.beginPath(); c.roundRect(x, y, w, h, Math.min(w, h) * 0.2);
+    c.fill(); c.stroke();
+    c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = `bold ${Math.max(11, h * 0.24)}px sans-serif`;
+    c.fillText(label, x + w / 2, y + h * 0.5); c.restore();
+  }
+
+  function drawRestart(c, OP) {
+    const { x, y, w } = OP;
+    const bw = Math.min(w * 0.18, 138), bh = Math.max(26, Math.min(OP.h * 0.045, 38));
+    button(c, 'RESTART RACE', x + 12, y + 43, bw, bh);
+  }
+
+  function drawSteeringWheel(c, cx, cy, r, direction) {
+    c.save(); c.translate(cx, cy); c.rotate(direction * 0.22);
+    c.strokeStyle = '#f5f2e9'; c.lineWidth = Math.max(3, r * 0.13);
+    c.beginPath(); c.arc(0, 0, r * 0.58, 0, Math.PI * 2); c.stroke();
+    c.lineWidth = Math.max(2, r * 0.1);
+    c.beginPath(); c.moveTo(0, r * 0.05); c.lineTo(0, r * 0.53);
+    c.moveTo(-r * 0.5, -r * 0.05); c.lineTo(0, r * 0.12); c.lineTo(r * 0.5, -r * 0.05); c.stroke();
+    c.fillStyle = '#ffc94c'; c.beginPath(); c.arc(0, 0, r * 0.13, 0, Math.PI * 2); c.fill();
+    c.restore();
+  }
+
+  function drawPedal(c, x, y, w, h, label, icon, color, selected) {
+    c.save();
+    c.fillStyle = selected ? 'rgba(255,207,82,.96)' : 'rgba(18,26,39,.82)';
+    c.strokeStyle = selected ? '#fff0b8' : color; c.lineWidth = 3;
+    c.beginPath(); c.roundRect(x, y, w, h, Math.min(w, h) * 0.2); c.fill(); c.stroke();
+    c.fillStyle = color; c.beginPath(); c.roundRect(x + w * 0.16, y + h * 0.12, w * 0.68, h * 0.55, Math.min(w, h) * 0.12); c.fill();
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#fff'; c.font = `bold ${Math.max(18, h * 0.34)}px sans-serif`;
+    c.fillText(icon, x + w * 0.5, y + h * 0.39);
+    c.font = `bold ${Math.max(10, h * 0.16)}px sans-serif`;
+    c.fillText(label, x + w * 0.5, y + h * 0.83); c.restore();
+  }
+
+  function drawMiniMap(c, cx, cy, mapW, mapH) {
+    c.save();
+    const rx = mapW * 0.34, ry = mapH * 0.34, laneGap = mapW * 0.045;
+    const px = t => cx + rx * Math.sin(t);
+    const py = t => cy + ry * Math.sin(2 * t);
+
+    c.fillStyle = 'rgba(14,22,32,.88)';
+    c.strokeStyle = 'rgba(255,255,255,.82)';
+    c.lineWidth = 2;
+    c.beginPath(); c.roundRect(cx - mapW * 0.5, cy - mapH * 0.5, mapW, mapH, 10);
+    c.fill(); c.stroke();
+
+    const point = (t, off) => {
+      const dx = rx * Math.cos(t), dy = 2 * ry * Math.cos(2 * t);
+      const len = Math.hypot(dx, dy) || 1;
+      return [px(t) - dy / len * off, py(t) + dx / len * off];
+    };
+
+    const track = (off, color, width, dash = []) => {
+      c.beginPath();
+      for (let i = 0; i <= 200; i++) {
+        const t = i / 200 * Math.PI * 2;
+        const [xx, yy] = point(t, off);
+        if (i === 0) c.moveTo(xx, yy); else c.lineTo(xx, yy);
+      }
+      c.closePath(); c.strokeStyle = color; c.lineWidth = width;
+      c.setLineDash(dash); c.stroke(); c.setLineDash([]);
+    };
+
+    track(0, '#f4f4ed', mapW * 0.34);
+    track(0, '#343a44', mapW * 0.31);
+    track(-laneGap, 'rgba(255,255,255,.72)', Math.max(1, mapW * 0.012), [mapW * 0.035, mapW * 0.03]);
+    track(laneGap, 'rgba(255,255,255,.72)', Math.max(1, mapW * 0.012), [mapW * 0.035, mapW * 0.03]);
+
+    const participantsList = participants();
+    for (const m of participantsList) {
+      const t = ((m.progress % 1) + 1) % 1 * Math.PI * 2;
+      const [mx, my] = point(t, m.lane * laneGap);
+      const isPlayer = m.number === 1;
+
+      if (isPlayer) {
+        c.fillStyle = '#ffe34d';
+        c.strokeStyle = '#fff';
+        c.lineWidth = 2;
+        const rad = Math.max(6, mapW * 0.055);
+        c.beginPath(); c.arc(mx, my, rad, 0, Math.PI * 2); c.fill(); c.stroke();
+      } else {
+        const rad = Math.max(4, mapW * 0.045);
+        c.fillStyle = colors[m.number - 1];
+        c.beginPath(); c.arc(mx, my, rad, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = '#17202c'; c.lineWidth = 1.5; c.stroke();
+      }
+
+      c.fillStyle = isPlayer ? '#211d11' : '#fff';
+      c.font = `bold ${Math.max(7, mapW * 0.08)}px sans-serif`;
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(String(m.number), mx, my);
+    }
+    c.restore();
+  }
+
+  function drawSpeedometer(c, cx, cy, r) {
+    c.save();
+    c.fillStyle = 'rgba(14,22,32,.86)';
+    c.strokeStyle = 'rgba(255,255,255,.88)';
+    c.lineWidth = 3;
+    c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = `bold ${Math.max(15, r * 0.56)}px monospace`;
+    c.fillText(`${Math.round(speed * 230)}`, cx, cy - r * 0.08);
+    c.font = `${Math.max(9, r * 0.22)}px sans-serif`;
+    c.fillText('MPH', cx, cy + r * 0.43);
+    c.restore();
+  }
+
+  function drawRaceWidgets(c, OP) {
+    const { x, y, w, h } = OP;
+    const steerY = y + h * 0.61;
+    const leftCx = x + w * 0.135, rightCx = x + w * 0.865;
+    const mapW = Math.min(w * 0.29, 150);
+    const mapH = Math.min(h * 0.34, mapW * 1.55);
+    const mapCy = Math.max(y + mapH * 0.54, steerY - mapH * 0.62 - 12);
+    const speedR = Math.min(mapW * 0.27, Math.min(w, h) * 0.075);
+
+    c.save();
+    c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'bottom';
+    c.font = `bold ${Math.max(11, mapW * 0.11)}px monospace`;
+    c.fillText(`POSITION ${racePosition}/8`, leftCx, mapCy - mapH * 0.5 - 2);
+    c.restore();
+
+    drawMiniMap(c, leftCx, mapCy, mapW, mapH);
+    drawSpeedometer(c, rightCx, mapCy, speedR);
+  }
+
+  function drawTouchControls(c, OP) {
+    const { x, y, w, h } = OP;
+    const steerW = Math.min(w * 0.2, h * 0.14);
+    const steerH = Math.min(h * 0.13, 78);
+    const steerY = y + h * 0.61;
+    const r = Math.min(steerW, steerH) * 0.34;
+    const leftCx = x + w * 0.135, rightCx = x + w * 0.865;
+
+    button(c, '', x + w * 0.035, steerY, steerW, steerH, keys.has('left'));
+    drawSteeringWheel(c, leftCx, steerY + steerH * 0.42, r, -1);
+    button(c, '', x + w * 0.965 - steerW, steerY, steerW, steerH, keys.has('right'));
+    drawSteeringWheel(c, rightCx, steerY + steerH * 0.42, r, 1);
+
+    const pedalW = Math.min(w * 0.16, h * 0.12);
+    const pedalH = Math.min(h * 0.115, 68);
+    const base = y + h - pedalH - 12;
+    const gap = Math.max(8, w * 0.018);
+    const leftX = x + 12;
+
+    drawPedal(c, leftX, base, pedalW, pedalH, 'TURBO', '🚀', '#54e3ff', keys.has('turbo'));
+
+    const meterX = leftX + pedalW + gap;
+    const meterY = base + pedalH * 0.36;
+    const meterW = Math.min(w * 0.13, Math.max(36, w * 0.13));
+    c.fillStyle = 'rgba(36,30,44,.82)';
+    c.beginPath(); c.roundRect(meterX, meterY, meterW, Math.max(10, pedalH * 0.27), 6); c.fill();
+    c.fillStyle = '#54e3ff';
+    c.beginPath(); c.roundRect(meterX + 3, meterY + 3, (meterW - 6) * turbo, Math.max(4, pedalH * 0.27 - 6), 4); c.fill();
+    c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'top';
+    c.font = `bold ${Math.max(9, pedalH * 0.14)}px sans-serif`;
+    c.fillText('BOOST', meterX + meterW / 2, meterY + pedalH * 0.31);
+
+    const rightX = x + w - 12 - pedalW;
+    const brakeX = rightX - pedalW - gap;
+    drawPedal(c, brakeX, base, pedalW, pedalH, 'BRAKE', '↑', '#f08a72', keys.has('brake'));
+    drawPedal(c, rightX, base, pedalW, pedalH, 'GAS', '↑', '#7be0a4', keys.has('accel'));
+  }
+
+  function controlsAt(x, y) {
+    if (!layout) return null;
+    const { OP } = layout;
+    const { x: ox, y: oy, w, h } = OP;
+    const steerW = Math.min(w * 0.2, h * 0.14);
+    const steerH = Math.min(h * 0.13, 78);
+    const steerY = oy + h * 0.61;
+
+    if (y >= steerY && y <= steerY + steerH) {
+      if (x >= ox + w * 0.035 && x <= ox + w * 0.035 + steerW) return 'left';
+      if (x >= ox + w * 0.965 - steerW && x <= ox + w * 0.965) return 'right';
+    }
+
+    const pedalW = Math.min(w * 0.16, h * 0.12);
+    const pedalH = Math.min(h * 0.115, 68);
+    const base = oy + h - pedalH - 12;
+    const gap = Math.max(8, w * 0.018);
+    const leftX = ox + 12;
+    const rightX = ox + w - 12 - pedalW;
+    const brakeX = rightX - pedalW - gap;
+
+    if (y >= base && y <= base + pedalH) {
+      if (x >= leftX && x <= leftX + pedalW) return 'turbo';
+      if (x >= brakeX && x <= brakeX + pedalW) return 'brake';
+      if (x >= rightX && x <= rightX + pedalW) return 'accel';
+    }
+    return null;
+  }
+
+  function pointerDown(x, y, W, OP, sep, id) {
+    if (phase === 'title') { reset(); return; }
+    if (phase === 'lights') return;
+    if (phase === 'pause') { phase = 'race'; return; }
+    if (phase === 'race') {
+      const bw = Math.min(OP.w * 0.18, 138), bh = Math.max(26, Math.min(OP.h * 0.045, 38));
+      const bx = OP.x + 12, by = OP.y + 43;
+      if (x >= bx && x <= bx + bw && y >= by && y <= by + bh) { reset(); return; }
+    }
+    if (phase === 'finished' || phase === 'crash') {
+      const bx = OP.x + OP.w * 0.35, by = OP.y + OP.h * 0.55;
+      const bw = OP.w * 0.3, bh = OP.h * 0.075;
+      if (x >= bx && x <= bx + bw && y >= by && y <= by + bh) reset();
+      return;
+    }
+    const k = controlsAt(x, y);
+    if (k) { held.set(id, k); keys.add(k); }
+  }
+
+  function pointerMove(x, y, id) {
+    if (!held.has(id) || !layout) return;
+    const old = held.get(id);
+    const k = controlsAt(x, y);
+    if (old) keys.delete(old);
+    if (k) { held.set(id, k); keys.add(k); } else held.delete(id);
+  }
+
+  function pointerUp(id) {
+    const k = held.get(id);
+    if (k) keys.delete(k);
+    held.delete(id);
+  }
+
+  function keyDown(key) {
+    if (!active) return false;
+    const k = key.toLowerCase();
+    if (k === 'z') { location.reload(); return true; }
+    if (k === 'escape') { if (phase === 'race') phase = 'pause'; else exit(); return true; }
+    if (k === 'r' && phase !== 'title') { reset(); return true; }
+    if (k === 'enter' || (k === ' ' && phase !== 'race')) {
+      if (phase === 'title' || phase === 'finished' || phase === 'crash') reset();
+      else if (phase === 'pause') phase = 'race';
+      return true;
+    }
+    if (k === 'arrowleft' || k === 'a') keys.add('left');
+    else if (k === 'arrowright' || k === 'd') keys.add('right');
+    else if (k === 'arrowup' || k === 'w') keys.add('accel');
+    else if (k === 'arrowdown' || k === 's') keys.add('brake');
+    else if (k === 'shift' || k === 'x' || k === ' ') keys.add('turbo');
+    else return false;
+    return true;
+  }
+
+  function keyUp(key) {
+    const k = key.toLowerCase();
+    if (['arrowleft', 'a'].includes(k)) keys.delete('left');
+    if (['arrowright', 'd'].includes(k)) keys.delete('right');
+    if (['arrowup', 'w'].includes(k)) keys.delete('accel');
+    if (['arrowdown', 's'].includes(k)) keys.delete('brake');
+    if (['shift', 'x', ' '].includes(k)) keys.delete('turbo');
+  }
+
+  window.ThreeDRacer = {
+    isActive: () => active,
+    enter, exit, update, draw, drawForeground,
+    pointerDown, pointerMove, pointerUp, keyDown, keyUp
+  };
+})();
+
+</script>
+
+<script>
+const R = window.ThreeDRacer;
+if (!R) {
+  showProblem('ThreeDRacer is not defined, so 3d-racer.js did not load (or crashed while loading).\n' +
+              'Save 3d-racer.js in the same folder as this page, or open the standalone version instead.');
+} else {
+  const cv = document.getElementById('game');
+  const ctx = cv.getContext('2d');
+  let cssW = 0, cssH = 0, OP = { x: 0, y: 0, w: 0, h: 0 };
+
+  function resize() {
+    const dpr = window.devicePixelRatio || 1;
+    cssW = window.innerWidth; cssH = window.innerHeight;
+    cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // Portrait play area, centred, like a phone screen.
+    const h = cssH, w = Math.min(cssW, h * 0.6);
+    OP = { x: (cssW - w) / 2, y: 0, w, h };
+  }
+  addEventListener('resize', resize);
+  resize();
+
+  R.enter();
+
+  // Pointer / touch -> game
+  const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); const [x, y] = pos(e); R.pointerDown(x, y, cssW, OP, 34, e.pointerId); });
+  cv.addEventListener('pointermove', e => { const [x, y] = pos(e); R.pointerMove(x, y, e.pointerId); });
+  for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, e => R.pointerUp(e.pointerId));
+
+  // Keyboard -> game
+  addEventListener('keydown', e => { if (!R.isActive()) R.enter(); if (R.keyDown(e.key)) e.preventDefault(); });
+  addEventListener('keyup', e => R.keyUp(e.key));
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = (now - last) / 1000; last = now;
+    if (!R.isActive()) R.enter();            // Esc on the title screen exits the module; just come back in
+    R.update(dt);
+    ctx.fillStyle = '#10141c'; ctx.fillRect(0, 0, cssW, cssH);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(OP.x, OP.y, OP.w, OP.h); ctx.clip();
+    R.draw(ctx, null, cssW, OP, 34);
+    R.drawForeground(ctx, null, cssW, OP);
+    ctx.restore();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
