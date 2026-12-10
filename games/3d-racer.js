@@ -62,13 +62,14 @@
     if (phase !== 'race') return;
 
     const accel = keys.has('accel'), brake = keys.has('brake'), boost = keys.has('turbo') && turbo > 0;
-    const max = boost ? 1.35 : 1;
+    const max = boost ? 1.7 : 1;
     speed = clamp(speed + (accel ? 1.15 : -0.19) * dt - (brake ? 1.9 * dt : 0), 0, max);
     if (boost) { turbo = Math.max(0, turbo - dt * 0.34); speed = Math.min(max, speed + dt * 0.75); }
     else turbo = Math.min(1, turbo + dt * 0.045);
 
-    steer += (Number(keys.has('left')) - Number(keys.has('right')) - steer) * Math.min(1, dt * 8);
-    playerLane = clamp(playerLane - steer * dt * (0.45 + speed * 0.72), -0.72, 0.72);
+    const steeringInput = speed > 0 ? Number(keys.has('left')) - Number(keys.has('right')) : 0;
+    steer += (steeringInput - steer) * Math.min(1, dt * 8);
+    if (speed > 0) playerLane = clamp(playerLane - steer * dt * (0.45 + speed * 0.72), -0.72, 0.72);
     roadTravel += speed * dt * 0.12;
 
     const oldPlayer = raceProgress;
@@ -109,21 +110,6 @@
     const standings = participants().sort((a, b) => b.progress - a.progress);
     racePosition = standings.findIndex(r => r.number === 1) + 1;
 
-    for (const car of cars) {
-      car.z -= dt * car.cruise; car.hit = false;
-      if (car.z < -0.04) {
-        car.z = 1.08 + Math.random() * 0.12;
-        car.lane = [-0.58, 0.05, 0.58][Math.random() * 3 | 0];
-        car.cruise = 0.055 + Math.random() * 0.08;
-      }
-    }
-
-    if (flash > 0) flash -= dt;
-    for (const car of cars) {
-      if (car.z > 0.88 && car.z < 0.99 && Math.abs(car.lane - playerLane) < 0.22 && !car.hit) {
-        speed *= 0.45; damage = Math.min(1, damage + 0.35); flash = 0.45; car.hit = true; car.z = -0.15;
-      }
-    }
     damage = Math.max(0, damage - dt * 0.012);
 
     const finisher = participants().filter(r => r.progress >= 3).sort((a, b) => a.progress - b.progress)[0];
@@ -158,90 +144,84 @@
 
   function draw(c, sg, W, OP, sep = 34) {
     layout = { OP, W, sep };
-    const { x, y, w, h } = OP, H = y + h, hor = y + h * (0.35 + hillAt()), mid = x + w * 0.5;
+    const { x, y, w, h } = OP, H = y + h, horizon = y + h * 0.37, mid = x + w * 0.5;
 
-    let sky = c.createLinearGradient(0, y, 0, hor);
+    const sky = c.createLinearGradient(0, y, 0, horizon);
     sky.addColorStop(0, '#168de1'); sky.addColorStop(1, '#f3ba83');
-    c.fillStyle = sky; c.fillRect(x, y, w, hor - y);
+    c.fillStyle = sky; c.fillRect(x, y, w, horizon - y);
+    c.fillStyle = '#88b948'; c.fillRect(x, horizon, w, H - horizon);
 
-    const roadTop = hor + h * 0.15, groundY = hor + h * 0.13;
-    c.fillStyle = '#b9d649'; c.fillRect(x, hor, w, h * 0.36);
-    c.fillStyle = '#79aa32'; c.fillRect(x, groundY + h * 0.18, w, H - groundY - h * 0.18);
+    const roadTop = horizon + h * 0.12, roadBottom = H;
+    const topHalf = w * 0.045, bottomHalf = w * 0.46;
+    const roadLeft = mid - topHalf, roadRight = mid + topHalf;
+    const bottomLeft = mid - bottomHalf, bottomRight = mid + bottomHalf;
 
-    for (let r = 0; r < 3; r++) {
-      const z = 0.035 + r * 0.04, dy = shift(z, sg, sep) + mountainSway * w * 0.42 * (1 - z), ridgeY = roadTop + r * h * 0.008;
-      c.save(); c.translate(dy, 0); c.fillStyle = ['#a8459a', '#ca5b92', '#d88c80'][r];
-      c.beginPath(); c.moveTo(x, ridgeY);
-      for (let i = 0; i <= 16; i++) c.lineTo(x + w * i / 16, ridgeY - h * (0.035 + Math.sin(i * 2.4 + r) * 0.012));
-      c.lineTo(x + w, ridgeY + h * 0.035); c.fill(); c.restore();
-    }
+    // Straight road with a soft center highlight and shaded edges for depth.
+    poly(c, [[roadLeft, roadTop], [roadRight, roadTop], [bottomRight, roadBottom], [bottomLeft, roadBottom]], '#4b4e59');
+    const shade = c.createLinearGradient(bottomLeft, 0, bottomRight, 0);
+    shade.addColorStop(0, 'rgba(12,15,23,.22)');
+    shade.addColorStop(0.5, 'rgba(255,255,255,.035)');
+    shade.addColorStop(1, 'rgba(12,15,23,.22)');
+    c.fillStyle = shade;
+    poly(c, [[roadLeft, roadTop], [roadRight, roadTop], [bottomRight, roadBottom], [bottomLeft, roadBottom]], shade);
 
-    const roadBottom = H, topHalf = w * 0.035, bottomHalf = w * 0.47;
-    const edge = (z, side) => mid + curveAt(z) * w * 0.55 + shift(depth(z), sg, sep) + (side < 0 ? -1 : 1) * (topHalf + (bottomHalf - topHalf) * depth(z));
-
-    for (let i = 0; i < 26; i++) {
-      const z = ((i / 26 + roadTravel * 0.65) % 1), z2 = Math.min(1, z + 0.014), pz = depth(z), pz2 = depth(z2);
-      const yy = roadTop + (roadBottom - roadTop) * pz, yy2 = roadTop + (roadBottom - roadTop) * pz2;
-      for (const side of [-1, 1]) {
-        const inner = edge(z, side) + side * w * 0.012, inner2 = edge(z2, side) + side * w * 0.012;
-        const outer = x + (side < 0 ? 0 : w);
-        poly(c, [[inner, yy], [outer, yy], [outer, yy2], [inner2, yy2]], i % 2 ? 'rgba(235,245,166,.19)' : 'rgba(70,133,44,.14)');
+    // Lane dashes flow toward the player in step with race progress.
+    const scroll = ((raceProgress * 3.2) % 1 + 1) % 1;
+    for (const divider of [-1 / 3, 1 / 3]) {
+      for (let i = 0; i < 14; i++) {
+        const z = (i / 14 + scroll) % 1;
+        const z2 = Math.min(1, z + 0.035);
+        const perspective = depth(z), perspective2 = depth(z2);
+        const yy1 = roadTop + (roadBottom - roadTop) * perspective;
+        const yy2 = roadTop + (roadBottom - roadTop) * perspective2;
+        const half1 = topHalf + (bottomHalf - topHalf) * perspective;
+        const half2 = topHalf + (bottomHalf - topHalf) * perspective2;
+        const xx1 = mid + half1 * divider, xx2 = mid + half2 * divider;
+        const thickness1 = w * (0.0012 + perspective * 0.0035);
+        const thickness2 = w * (0.0012 + perspective2 * 0.0035);
+        poly(c, [[xx1 - thickness1, yy1], [xx1 + thickness1, yy1], [xx2 + thickness2, yy2], [xx2 - thickness2, yy2]], '#e8e5d9');
       }
     }
 
-    poly(c, [[edge(0, -1), roadTop], [edge(0, 1), roadTop], [edge(1, 1), roadBottom], [edge(1, -1), roadBottom]], '#565664');
-
-    for (let i = 0; i < 24; i++) {
-      const z = ((i / 24 + roadTravel * 0.65) % 1), z2 = Math.min(1, z + 0.012);
-      const yy = roadTop + (roadBottom - roadTop) * depth(z), yy2 = roadTop + (roadBottom - roadTop) * depth(z2);
-      if (i % 2 === 0) poly(c, [[edge(z, -1), yy], [edge(z, 1), yy], [edge(z2, 1), yy2], [edge(z2, -1), yy2]], 'rgba(255,255,255,.08)');
-      for (const side of [-1, 1]) {
-        const inset = w * 0.008;
-        poly(c, [[edge(z, side), yy], [edge(z, side) - side * inset, yy], [edge(z2, side) - side * inset, yy2], [edge(z2, side), yy2]], i % 2 ? '#eee6c7' : '#d74e60');
-      }
+    // Subtle road-edge lines reinforce the perspective without roadside props.
+    for (const side of [-1, 1]) {
+      const nearX = mid + side * bottomHalf, farX = mid + side * topHalf;
+      poly(c, [[farX, roadTop], [farX + side * w * 0.004, roadTop], [nearX + side * w * 0.008, roadBottom], [nearX, roadBottom]], 'rgba(235,232,217,.48)');
     }
 
-    for (let lane = 1; lane < 3; lane++) {
-      for (let i = 0; i < 16; i++) {
-        const z = ((i / 16 + roadTravel * 0.72) % 1);
-        if (i % 2) continue;
-        const z2 = Math.min(1, z + 0.012), pz = depth(z), pz2 = depth(z2);
-        const y1 = roadTop + (roadBottom - roadTop) * pz, y2 = roadTop + (roadBottom - roadTop) * pz2;
-        const xx = (edge(z, -1) + edge(z, 1)) * 0.5 + (edge(z, 1) - edge(z, -1)) * (lane - 1) * 0.31;
-        const xx2 = (edge(z2, -1) + edge(z2, 1)) * 0.5 + (edge(z2, 1) - edge(z2, -1)) * (lane - 1) * 0.31;
-        const th = w * (0.001 + 0.004 * pz);
-        poly(c, [[xx - th, y1], [xx + th, y1], [xx2 + th * 1.5, y2], [xx2 - th * 1.5, y2]], '#f2edda');
+    // Show the figure-eight crossing as a side road approaching the car.
+    const crossingOffset = raceProgress - Math.round(raceProgress * 2) / 2;
+    const crossingDepth = 0.96 + crossingOffset * 3.84;
+    const crossingY = crossingDepth <= 1
+      ? roadTop + (roadBottom - roadTop) * depth(crossingDepth)
+      : roadBottom + (crossingDepth - 1) * h * 2.5;
+    const visibleDepth = clamp(crossingDepth, 0, 1);
+    const crossingH = h * (0.012 + visibleDepth * 0.055);
+    const crossingTop = crossingY - crossingH * 0.5;
+    c.save();
+    c.beginPath(); c.rect(x, y, w, H - y); c.clip();
+    c.fillStyle = '#62636b';
+    c.fillRect(x, crossingTop, w, crossingH);
+    c.fillStyle = 'rgba(238,235,222,.7)';
+    c.fillRect(x, crossingTop, w, Math.max(1, h * 0.002));
+    c.fillRect(x, crossingTop + crossingH - Math.max(1, h * 0.002), w, Math.max(1, h * 0.002));
+    // Three horizontal dashed lane markings move down with the crossing.
+    c.fillStyle = 'rgba(238,235,222,.88)';
+    const dashW = Math.max(4, w * (0.014 + visibleDepth * 0.008));
+    const dashGap = dashW * 0.72;
+    for (let lane = 0; lane < 3; lane++) {
+      const dashY = crossingY + (lane - 1) * crossingH * 0.28;
+      for (let dx = x + ((lane * (dashW + dashGap)) % (dashW + dashGap)); dx < x + w; dx += dashW + dashGap) {
+        c.fillRect(dx, dashY - Math.max(1, h * 0.002), dashW, Math.max(2, h * 0.004));
       }
     }
+    c.restore();
 
-    for (let i = 0; i < 18; i++) {
-      const z = ((i / 18 + roadTravel * 0.45) % 1), pz = depth(z);
-      const yy = roadTop + (roadBottom - roadTop) * pz;
-      const size = h * (0.006 + Math.pow(pz, 1.55) * 0.34);
-      const bend = curveAt(z) * w * 0.55;
-      for (const side of [-1, 1]) {
-        const tx = mid + bend + side * (topHalf + (bottomHalf - topHalf) * pz + size * 0.72) + shift(pz, sg, sep);
-        c.fillStyle = '#75412d'; c.fillRect(tx - size * 0.055, yy - size * 0.22, size * 0.11, size * 0.28);
-        poly(c, [[tx, yy - size], [tx - size * 0.4, yy - size * 0.2], [tx + size * 0.4, yy - size * 0.2]], i % 2 ? '#168a73' : '#20a97c');
-        poly(c, [[tx, yy - size * 0.68], [tx - size * 0.33, yy - size * 0.08], [tx + size * 0.33, yy - size * 0.08]], '#17735f');
-      }
-    }
-
-    cars.slice().sort((a, b) => a.z - b.z).forEach(o => {
-      const z = clamp(o.z, 0, 1), pz = depth(z);
-      const yy = roadTop + (roadBottom - roadTop) * pz;
-      const roadW = topHalf + (bottomHalf - topHalf) * pz;
-      const xx = mid + curveAt(z) * w * 0.55 + roadW * o.lane + shift(pz, sg, sep);
-      const scale = 0.012 + 0.12 * pz;
-      const cw = w * scale, ch = h * scale * 1.08;
-      car(c, xx, yy - ch * 0.43, cw, ch, o.color, false, curveAt(z));
-    });
-
-    // Player car - Yellow (#1)
+    // Player car - Yellow (#1), kept level on the road.
     const playerScale = 0.012 + 0.12 * depth(1);
     const pw = w * playerScale, ph = h * playerScale * 1.08;
-    const px = mid + curveAt(1) * w * 0.55 + bottomHalf * playerLane + shift(1.2, sg, sep);
-    car(c, px, H - h * 0.15, pw, ph, '#ffe34d', true, steer);
+    const px = mid + bottomHalf * playerLane;
+    car(c, px, H - h * 0.15, pw, ph, '#ffe34d', true);
 
     hud(c, x, y, w, h);
     drawRaceWidgets(c, OP);
@@ -414,11 +394,6 @@
         c.lineWidth = 2;
         const rad = Math.max(6, mapW * 0.055);
         c.beginPath(); c.arc(mx, my, rad, 0, Math.PI * 2); c.fill(); c.stroke();
-
-        const dirX = rx * Math.cos(t) * 0.6;
-        const dirY = 2 * ry * Math.cos(2 * t) * 0.6;
-        c.strokeStyle = '#fff'; c.lineWidth = 2;
-        c.beginPath(); c.moveTo(mx, my); c.lineTo(mx + dirX, my + dirY); c.stroke();
       } else {
         const rad = Math.max(4, mapW * 0.045);
         c.fillStyle = colors[m.number - 1];
@@ -570,6 +545,7 @@
   function keyDown(key) {
     if (!active) return false;
     const k = key.toLowerCase();
+    if (k === 'z') { location.reload(); return true; }
     if (k === 'escape') { if (phase === 'race') phase = 'pause'; else exit(); return true; }
     if (k === 'r' && phase !== 'title') { reset(); return true; }
     if (k === 'enter' || (k === ' ' && phase !== 'race')) {
