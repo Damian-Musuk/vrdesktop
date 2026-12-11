@@ -73,7 +73,7 @@
       DPR = Math.min(devicePixelRatio || 1, 2);
       const rect = cv.getBoundingClientRect();
       const w = rect.width || innerWidth;
-      const h = rect.height || innerHeight;
+      const h = Math.max(rect.height || 0, innerHeight, document.documentElement.clientHeight);
       CW = cv.width = OA.width = OB.width = Math.max(1, (w * DPR) | 0);
       CH = cv.height = OA.height = OB.height = Math.max(1, (h * DPR) | 0);
     }
@@ -634,7 +634,7 @@
     function frameOpening(W) {
       const H = 900, phoneScreen = phoneLayout(), landscapeScreen = phoneScreen && innerWidth > innerHeight;
       const side = Math.min(W * 0.25, landscapeScreen ? 130 * FS : 70 * FS);
-      const top = phoneScreen && !landscapeScreen ? 115 * FS : 70 * FS;
+      const top = phoneScreen && !landscapeScreen ? 135 * FS : 70 * FS;
       const bottom = landscapeScreen ? 70 * FS : 90 * FS;
       return { x: side, y: top, w: Math.max(20, W - 2 * side), h: Math.max(20, H - top - bottom) };
     }
