@@ -634,7 +634,7 @@
     function frameOpening(W) {
       const H = 900, phoneScreen = phoneLayout(), landscapeScreen = phoneScreen && innerWidth > innerHeight;
       const side = Math.min(W * 0.25, landscapeScreen ? 130 * FS : 70 * FS);
-      const top = phoneScreen && !landscapeScreen ? 135 * FS : 70 * FS;
+      const top = phoneScreen && !landscapeScreen ? 132 * FS : 70 * FS;
       const bottom = landscapeScreen ? 70 * FS : 90 * FS;
       return { x: side, y: top, w: Math.max(20, W - 2 * side), h: Math.max(20, H - top - bottom) };
     }
@@ -822,7 +822,9 @@
       }
 
       c.save(); c.translate(uox(.8, sg), 0); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 24 * FS; const d = new Date();
-      const timeY = phone ? 42 * PX : 105 * FS, dateY = phone ? 74 * PX : 180 * FS;
+      const portraitPhone = phone && !landscapePhone;
+      const timeY = phone ? (portraitPhone ? 72 * PX : 42 * PX) : 105 * FS;
+      const dateY = phone ? (portraitPhone ? 104 * PX : 74 * PX) : 180 * FS;
       tx3D(c, d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), W / 2, timeY, phone ? 44 * PX : 150 * FS, 300, W - 32);
       tx3D(c, d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }), W / 2, dateY, phone ? 15 * PX : 32 * FS, 400, W - 32);
       c.restore();
