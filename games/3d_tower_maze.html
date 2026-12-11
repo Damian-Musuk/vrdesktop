@@ -65,6 +65,12 @@
         .btn-glow:active {
             transform: translateY(1px);
         }
+        .tower-view-active {
+            background: linear-gradient(135deg, rgba(217, 119, 6, 0.9) 0%, rgba(146, 64, 14, 0.92) 100%) !important;
+            border-color: #fde047 !important;
+            color: #fffbeb !important;
+            box-shadow: 0 0 18px rgba(245, 158, 11, 0.65), inset 0 1px 0 rgba(254, 243, 199, 0.5) !important;
+        }
         .diff-btn {
             background: rgba(34, 27, 46, 0.75);
             border: 1px solid rgba(180, 145, 95, 0.25);
@@ -134,20 +140,29 @@
                 </div>
             </div>
 
-            <!-- Right Side: Radar Minimap & Quick Buttons -->
-            <div class="flex items-start gap-3 pointer-events-auto">
+            <!-- Right Side: Dedicated Tower View Pill, Radar Minimap & Quick Buttons -->
+            <div class="flex items-start gap-2.5 sm:gap-3 pointer-events-auto">
+                <!-- Dedicated Quick-Access Tower View Toggle Button -->
+                <button id="btn-tower-view" title="Toggle Exterior Tower View (T)" class="glass-panel hover:bg-stone-800/90 text-amber-200 px-3 py-2.5 rounded-xl transition flex items-center gap-2 cursor-pointer">
+                    <!-- Castle Tower / Battlement SVG Icon -->
+                    <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 21h16M6 21V9l-1-2V4h3v2h2V4h4v2h2V4h3v3l-1 2v12M10 21v-5a2 2 0 114 0v5"></path>
+                    </svg>
+                    <span class="font-display text-xs font-bold tracking-wider uppercase hidden sm:inline">Tower View</span>
+                </button>
+
                 <div class="flex flex-col gap-2">
-                    <button id="btn-pause" title="Pause (Esc / P)" class="glass-panel hover:bg-stone-800/90 text-amber-200 p-2.5 rounded-xl transition flex items-center justify-center">
+                    <button id="btn-pause" title="Pause (Esc / P)" class="glass-panel hover:bg-stone-800/90 text-amber-200 p-2.5 rounded-xl transition flex items-center justify-center cursor-pointer">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                     </button>
-                    <button id="btn-cam-mode" title="Toggle Camera View (C)" class="glass-panel hover:bg-stone-800/90 text-amber-300 p-2.5 rounded-xl transition flex items-center justify-center">
+                    <button id="btn-cam-mode" title="Cycle Camera View: First / Third / Tower (C)" class="glass-panel hover:bg-stone-800/90 text-amber-300 p-2.5 rounded-xl transition flex items-center justify-center cursor-pointer">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
                     </button>
-                    <button id="btn-mute" title="Toggle Audio (M)" class="glass-panel hover:bg-stone-800/90 text-amber-200 p-2.5 rounded-xl transition flex items-center justify-center">
+                    <button id="btn-mute" title="Toggle Audio (M)" class="glass-panel hover:bg-stone-800/90 text-amber-200 p-2.5 rounded-xl transition flex items-center justify-center cursor-pointer">
                         <svg id="icon-sound-on" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path></svg>
                         <svg id="icon-sound-off" class="w-5 h-5 hidden text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"></path></svg>
                     </button>
-                    <button id="btn-hud-menu" title="Exit to Title Screen" class="glass-panel hover:bg-rose-950/80 text-rose-300 p-2.5 rounded-xl transition flex items-center justify-center">
+                    <button id="btn-hud-menu" title="Exit to Title Screen" class="glass-panel hover:bg-rose-950/80 text-rose-300 p-2.5 rounded-xl transition flex items-center justify-center cursor-pointer">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
                     </button>
                 </div>
@@ -222,8 +237,9 @@
             <div class="hidden md:flex mx-auto glass-panel rounded-full px-5 py-2 text-xs text-amber-100/90 items-center gap-4">
                 <span><kbd class="bg-stone-900 px-1.5 py-0.5 rounded text-amber-300 border border-amber-700/60">WASD</kbd> / <kbd class="bg-stone-900 px-1.5 py-0.5 rounded text-amber-300 border border-amber-700/60">Arrows</kbd> Move</span>
                 <span><kbd class="bg-stone-900 px-1.5 py-0.5 rounded text-amber-300 border border-amber-700/60">Space</kbd> Leap</span>
-                <span><kbd class="bg-stone-900 px-1.5 py-0.5 rounded text-amber-300 border border-amber-700/60">Mouse Drag</kbd> Orbit View</span>
+                <span><kbd class="bg-stone-900 px-1.5 py-0.5 rounded text-amber-300 border border-amber-700/60">Drag / Wheel</kbd> Orbit &amp; Zoom</span>
                 <span><kbd class="bg-stone-900 px-1.5 py-0.5 rounded text-amber-300 border border-amber-700/60">C</kbd> Camera</span>
+                <span><kbd class="bg-stone-900 px-1.5 py-0.5 rounded text-amber-300 border border-amber-700/60">T</kbd> Tower View</span>
             </div>
 
             <!-- Touch / Tablet Leap Button -->
@@ -864,7 +880,8 @@
 
                 this.difficultyKey = 'easy';
                 this.state = 'START'; // START, PLAYING, PAUSED, VICTORY
-                this.cameraMode = 'FIRST'; // THIRD or FIRST
+                this.cameraMode = 'FIRST'; // FIRST, THIRD, or TOWER
+                this.prevLocalCamMode = 'FIRST'; // Remembers FIRST or THIRD when toggling TOWER view off
                 this.atmosphere = 'snow'; // Default to Snowy mode ('night', 'day', 'snow')
 
                 // Three.js Core starting in Winter Snow Atmosphere
@@ -875,7 +892,7 @@
                 this.scene.background = this.snowSkyTex;
                 this.scene.fog = new THREE.FogExp2(0xdbeafe, 0.0125);
 
-                this.camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 250);
+                this.camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 280);
                 this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
                 this.renderer.setSize(window.innerWidth, window.innerHeight);
                 this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -913,6 +930,8 @@
                 this.player = {
                     mesh: null,
                     light: null,
+                    beaconRing: null,
+                    beaconBeam: null,
                     pos: new THREE.Vector3(),
                     vel: new THREE.Vector3(),
                     yaw: 0,
@@ -927,6 +946,8 @@
                     yaw: 0,
                     pitch: 0.42,
                     distance: 8.5,
+                    towerDistance: 44.0,
+                    towerPitch: 0.56,
                     isDragging: false,
                     lastX: 0,
                     lastY: 0
@@ -948,6 +969,7 @@
                 this.setupFantasyBackdrop();
                 this.createPlayerMesh();
                 this.bindEvents();
+                this.syncCameraUI();
 
                 // Build initial preview tower in background
                 this.buildLevel(DIFFICULTIES.easy);
@@ -1236,8 +1258,39 @@
                 pLight.position.set(0, 2.2, 0);
                 group.add(pLight);
 
+                // Subtle Golden Locator Beacon & Floor Ring visible in Exterior Tower View
+                const beaconRing = new THREE.Mesh(
+                    new THREE.RingGeometry(0.75, 1.05, 28),
+                    new THREE.MeshBasicMaterial({
+                        color: 0xfbbf24,
+                        side: THREE.DoubleSide,
+                        transparent: true,
+                        opacity: 0.85
+                    })
+                );
+                beaconRing.rotation.x = Math.PI / 2;
+                beaconRing.position.y = 0.08;
+                beaconRing.visible = false;
+                group.add(beaconRing);
+
+                const beaconBeam = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.28, 0.62, 5.2, 16, 1, true),
+                    new THREE.MeshBasicMaterial({
+                        color: 0x38bdf8,
+                        transparent: true,
+                        opacity: 0.28,
+                        side: THREE.DoubleSide,
+                        depthWrite: false
+                    })
+                );
+                beaconBeam.position.y = 2.65;
+                beaconBeam.visible = false;
+                group.add(beaconBeam);
+
                 this.player.mesh = group;
                 this.player.light = pLight;
+                this.player.beaconRing = beaconRing;
+                this.player.beaconBeam = beaconBeam;
                 this.scene.add(group);
 
                 // Brief Transporter Ring & Beam Effect (hidden until triggered by debug jump or gargoyle hit)
@@ -1280,6 +1333,59 @@
                     ringInner: txRingInner,
                     beam: txBeam
                 };
+            }
+
+            setCameraMode(mode, silent = false) {
+                if (this.cameraMode !== 'TOWER' && mode === 'TOWER') {
+                    this.prevLocalCamMode = this.cameraMode;
+                }
+                this.cameraMode = mode;
+
+                // Ensure appropriate elevation pitch when entering Tower View
+                if (mode === 'TOWER' && this.camOrbit.towerPitch < 0.25) {
+                    this.camOrbit.towerPitch = 0.56;
+                }
+
+                this.syncCameraUI();
+
+                if (!silent) {
+                    const labels = {
+                        FIRST: 'Camera: First-Person',
+                        THIRD: 'Camera: Third-Person Orbit',
+                        TOWER: 'Camera: Tower View'
+                    };
+                    this.showToast(labels[mode] || 'Camera Updated');
+                }
+            }
+
+            cycleCameraMode() {
+                const order = ['FIRST', 'THIRD', 'TOWER'];
+                const nextIdx = (order.indexOf(this.cameraMode) + 1) % order.length;
+                this.setCameraMode(order[nextIdx]);
+            }
+
+            toggleTowerView() {
+                if (this.cameraMode === 'TOWER') {
+                    this.setCameraMode(this.prevLocalCamMode || 'FIRST');
+                } else {
+                    this.setCameraMode('TOWER');
+                }
+            }
+
+            syncCameraUI() {
+                const towerBtn = document.getElementById('btn-tower-view');
+                if (towerBtn) {
+                    towerBtn.classList.toggle('tower-view-active', this.cameraMode === 'TOWER');
+                }
+                const camBtn = document.getElementById('btn-cam-mode');
+                if (camBtn) {
+                    const modeTitle = {
+                        FIRST: 'First-Person (Click or C to cycle)',
+                        THIRD: 'Third-Person Orbit (Click or C to cycle)',
+                        TOWER: 'Tower View (Click or C to cycle)'
+                    }[this.cameraMode];
+                    camBtn.title = `Camera: ${modeTitle}`;
+                }
             }
 
             triggerTransporterEffect(x, y, z, colorHex = 0x38bdf8) {
@@ -1539,6 +1645,9 @@
                 const balconyOuterRadius = outerRadius + CONSTANTS.BALCONY_WIDTH;
                 const totalTowerHeight = config.floors * CONSTANTS.FLOOR_HEIGHT;
                 const dTheta = (Math.PI * 2) / config.sectors;
+
+                // Scale ideal exterior Tower View distance to match selected castle keep size
+                this.camOrbit.towerDistance = balconyOuterRadius + 24.0 + config.floors * 1.4;
 
                 // Procedural Fantasy Stone & Flagstone Textures
                 const floorTex = createFlagstoneFloorTexture();
@@ -2807,8 +2916,21 @@
 
                 this.player.mesh.position.copy(this.player.pos);
                 this.player.mesh.rotation.y = this.player.yaw;
-                this.player.mesh.visible = (this.cameraMode === 'THIRD') &&
+                // Knight mesh is visible in both THIRD and TOWER camera modes; hidden only in FIRST mode
+                const isThirdOrTower = (this.cameraMode === 'THIRD' || this.cameraMode === 'TOWER');
+                this.player.mesh.visible = isThirdOrTower &&
                     (this.player.invulnTimer <= 0 || Math.floor(this.player.invulnTimer * 16) % 2 === 0);
+
+                // Subtle Knight Locator Ring & Beacon in Tower View so the player stands out on balconies
+                const showBeacon = (this.cameraMode === 'TOWER');
+                if (this.player.beaconRing && this.player.beaconBeam) {
+                    this.player.beaconRing.visible = showBeacon;
+                    this.player.beaconBeam.visible = showBeacon;
+                    if (showBeacon) {
+                        const pulse = 1.0 + Math.sin(performance.now() * 0.006) * 0.14;
+                        this.player.beaconRing.scale.setScalar(pulse);
+                    }
+                }
 
                 this.animateWorldProps(dt);
                 this.checkEntityInteractions(dt);
@@ -3196,6 +3318,29 @@
                     const ly = (p.y + 1.55) - Math.sin(this.camOrbit.pitch) * lookDist;
                     const lz = p.z - Math.cos(this.camOrbit.yaw) * Math.cos(this.camOrbit.pitch) * lookDist;
                     this.camera.lookAt(lx, ly, lz);
+                } else if (this.cameraMode === 'TOWER') {
+                    // Exterior Elevated Tower View orbiting outside the entire castle keep
+                    const config = DIFFICULTIES[this.difficultyKey];
+                    const balconyOuterRadius = CONSTANTS.INNER_RADIUS + config.rings * CONSTANTS.RING_WIDTH + CONSTANTS.BALCONY_WIDTH;
+                    const totalTowerHeight = config.floors * CONSTANTS.FLOOR_HEIGHT;
+
+                    // Blend vertical aim between tower center and player's active battlement
+                    const towerMidY = totalTowerHeight * 0.45;
+                    const playerFocusY = p.y + 1.8;
+                    const focusY = towerMidY * 0.38 + playerFocusY * 0.62;
+                    const towerTarget = new THREE.Vector3(p.x * 0.25, focusY, p.z * 0.25);
+
+                    const minTowerDist = balconyOuterRadius + 11.0;
+                    const dist = Math.max(minTowerDist, this.camOrbit.towerDistance);
+                    const horizDist = Math.cos(this.camOrbit.towerPitch) * dist;
+                    const vertDist = Math.sin(this.camOrbit.towerPitch) * dist;
+
+                    const camX = Math.sin(this.camOrbit.yaw) * horizDist;
+                    const camY = Math.max(4.0, focusY + vertDist);
+                    const camZ = Math.cos(this.camOrbit.yaw) * horizDist;
+
+                    this.camera.position.lerp(new THREE.Vector3(camX, camY, camZ), Math.min(1, dt * 12));
+                    this.camera.lookAt(towerTarget);
                 } else {
                     const horizDist = Math.cos(this.camOrbit.pitch) * this.camOrbit.distance;
                     const vertDist = Math.sin(this.camOrbit.pitch) * this.camOrbit.distance;
@@ -3460,6 +3605,7 @@
                 const config = DIFFICULTIES[this.difficultyKey];
                 this.buildLevel(config);
                 this.state = 'PLAYING';
+                this.syncCameraUI();
 
                 document.getElementById('start-screen').classList.add('hidden');
                 document.getElementById('pause-screen').classList.add('hidden');
@@ -3531,8 +3677,10 @@
                         else if (this.state === 'PAUSED') this.setPaused(false);
                     }
                     if (e.code === 'KeyC' && this.state === 'PLAYING') {
-                        this.cameraMode = this.cameraMode === 'THIRD' ? 'FIRST' : 'THIRD';
-                        this.showToast(`Camera: ${this.cameraMode === 'THIRD' ? 'Third-Person Orbit' : 'First-Person'}`);
+                        this.cycleCameraMode();
+                    }
+                    if (e.code === 'KeyT' && this.state === 'PLAYING') {
+                        this.toggleTowerView();
                     }
                     if (e.code === 'KeyM') {
                         this.toggleMuteUI();
@@ -3560,8 +3708,27 @@
                     this.camOrbit.lastY = e.clientY;
 
                     this.camOrbit.yaw -= dx * 0.0065;
-                    this.camOrbit.pitch = Math.max(-0.2, Math.min(1.15, this.camOrbit.pitch + dy * 0.005));
+                    if (this.cameraMode === 'TOWER') {
+                        this.camOrbit.towerPitch = Math.max(0.08, Math.min(1.32, this.camOrbit.towerPitch + dy * 0.005));
+                    } else {
+                        this.camOrbit.pitch = Math.max(-0.2, Math.min(1.15, this.camOrbit.pitch + dy * 0.005));
+                    }
                 });
+
+                // Mouse Wheel Zoom for THIRD and TOWER views
+                this.canvas.addEventListener('wheel', (e) => {
+                    if (this.state !== 'PLAYING') return;
+                    e.preventDefault();
+                    if (this.cameraMode === 'TOWER') {
+                        const config = DIFFICULTIES[this.difficultyKey];
+                        const balconyOuterRadius = CONSTANTS.INNER_RADIUS + config.rings * CONSTANTS.RING_WIDTH + CONSTANTS.BALCONY_WIDTH;
+                        const minDist = balconyOuterRadius + 11.0;
+                        const maxDist = balconyOuterRadius + 75.0;
+                        this.camOrbit.towerDistance = Math.max(minDist, Math.min(maxDist, this.camOrbit.towerDistance + e.deltaY * 0.025));
+                    } else if (this.cameraMode === 'THIRD') {
+                        this.camOrbit.distance = Math.max(4.0, Math.min(16.0, this.camOrbit.distance + e.deltaY * 0.008));
+                    }
+                }, { passive: false });
 
                 // Touch Camera Swipe on Canvas
                 let camTouchId = null;
@@ -3583,7 +3750,11 @@
                             this.camOrbit.lastX = t.clientX;
                             this.camOrbit.lastY = t.clientY;
                             this.camOrbit.yaw -= dx * 0.008;
-                            this.camOrbit.pitch = Math.max(-0.2, Math.min(1.15, this.camOrbit.pitch + dy * 0.006));
+                            if (this.cameraMode === 'TOWER') {
+                                this.camOrbit.towerPitch = Math.max(0.08, Math.min(1.32, this.camOrbit.towerPitch + dy * 0.006));
+                            } else {
+                                this.camOrbit.pitch = Math.max(-0.2, Math.min(1.15, this.camOrbit.pitch + dy * 0.006));
+                            }
                         }
                     }
                 }, { passive: true });
@@ -3716,9 +3887,12 @@
                 document.getElementById('btn-lose-menu').addEventListener('click', () => this.returnToMenu());
                 document.getElementById('btn-debug-menu').addEventListener('click', () => this.returnToMenu());
 
+                document.getElementById('btn-tower-view').addEventListener('click', () => {
+                    this.toggleTowerView();
+                });
+
                 document.getElementById('btn-cam-mode').addEventListener('click', () => {
-                    this.cameraMode = this.cameraMode === 'THIRD' ? 'FIRST' : 'THIRD';
-                    this.showToast(`Camera: ${this.cameraMode === 'THIRD' ? 'Third-Person Orbit' : 'First-Person'}`);
+                    this.cycleCameraMode();
                 });
 
                 document.getElementById('btn-mute').addEventListener('click', () => this.toggleMuteUI());
