@@ -634,8 +634,11 @@
     function frameOpening(W) {
       const H = 900, phoneScreen = phoneLayout(), landscapeScreen = phoneScreen && innerWidth > innerHeight;
       const side = Math.min(W * 0.25, landscapeScreen ? 130 * FS : 70 * FS);
-      const top = phoneScreen && !landscapeScreen ? 132 * FS : 70 * FS;
-      const bottom = landscapeScreen ? 70 * FS : 90 * FS;
+
+      const portraitScreen = phoneScreen && !landscapeScreen;
+      const top = portraitScreen ? 132 * FS : 70 * FS;
+      const bottom = portraitScreen ? 130 * FS : landscapeScreen ? 70 * FS : 90 * FS;
+
       return { x: side, y: top, w: Math.max(20, W - 2 * side), h: Math.max(20, H - top - bottom) };
     }
     function compactLayout(W) { return W < 800 || phoneLayout() }
