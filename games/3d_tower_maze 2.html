@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- saved from url=(0119)file:///private/var/folders/9q/3yy7vjgj49q5pwlf355x0xfh0000gp/T/99CE9516-7643-4146-BE26-77BA24E0CDD5/3d_tower_maze.html -->
+<!-- saved from url=(0119)file:///private/var/folders/9q/3yy7vjgj49q5pwlf355x0xfh0000gp/T/41FFEBCD-EDEB-4229-B471-6949310FED20/3d_tower_maze.html -->
 <html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
     
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -186,7 +186,7 @@
                     <div class="text-[10px] uppercase tracking-wider text-amber-400 font-semibold mb-1">Current Segment</div>
                     <div class="bg-stone-900/90 border border-amber-500/40 rounded-xl px-3 py-1.5 font-display text-sm font-bold text-amber-200 flex items-center justify-between">
                         <span>Segment</span>
-                        <span><span id="debug-segment">1</span> <span class="text-stone-400 text-xs">/ <span id="debug-max-segments">12</span></span></span>
+                        <span><span id="debug-segment">4</span> <span class="text-stone-400 text-xs">/ <span id="debug-max-segments">12</span></span></span>
                     </div>
                 </div>
 
@@ -1354,6 +1354,19 @@
             buildEntrancePathway(balconyOuterRadius, plateauR, baseR, hillHeight, entranceTheta, wallMat, stoneTrimMat, floorMat) {
                 const pathGroup = new THREE.Group();
                 const isSnow = (this.atmosphere === 'snow');
+
+                const startR = balconyOuterRadius + 2.6;
+                const endR = baseR - 2.0;
+                this.entrancePath = {
+                    balconyOuterRadius,
+                    plateauR,
+                    baseR,
+                    hillHeight,
+                    entranceTheta,
+                    startR,
+                    endR,
+                    halfWidth: 1.55
+                };
                 const snowCapMat = new THREE.MeshStandardMaterial({
                     color: 0xf8fafc,
                     roughness: 0.78,
@@ -1419,8 +1432,6 @@
 
                 // 2. Winding Stone Steps & Flagstone Pathway descending the entire Hillside
                 const totalSteps = 52;
-                const startR = balconyOuterRadius + 2.6;
-                const endR = baseR - 2.0;
 
                 for (let i = 0; i < totalSteps; i++) {
                     const frac = i / (totalSteps - 1);
@@ -1494,6 +1505,31 @@
                 }
 
                 this.hillGroup.add(pathGroup);
+            }
+
+            getPathCenterTheta(r) {
+                const ep = this.entrancePath;
+                if (!ep) return 0;
+                if (r <= ep.startR) return ep.entranceTheta;
+                const frac = Math.min(1, Math.max(0, (r - ep.startR) / (ep.endR - ep.startR)));
+                const meander = Math.sin(frac * Math.PI * 2.2) * (0.11 * Math.sin(frac * Math.PI));
+                return ep.entranceTheta + meander;
+            }
+
+            getPathSurfaceY(r) {
+                const ep = this.entrancePath;
+                if (!ep) return 0;
+                if (r <= ep.balconyOuterRadius) return 0;
+                if (r <= ep.plateauR) {
+                    const tPlat = (r - ep.balconyOuterRadius) / (ep.plateauR - ep.balconyOuterRadius);
+                    return -0.18 * tPlat;
+                }
+                const theta = this.getPathCenterTheta(r);
+                const t = Math.min(1, (r - ep.plateauR) / (ep.baseR - ep.plateauR));
+                const undulation = (Math.sin(theta * 5) * 1.15 + Math.cos(theta * 3 + 0.7) * 0.95) * Math.sin(t * Math.PI);
+                const isStairSection = ((r - ep.startR) / (ep.endR - ep.startR)) < 0.48;
+                const slabTopOffset = isStairSection ? 0.45 : 0.25;
+                return -0.55 - t * ep.hillHeight + undulation + slabTopOffset;
             }
 
             updateHillAtmosphere() {
@@ -2680,14 +2716,26 @@
                     this.spawnBalconyMonster(f, balconyMidRadius, monsterStartTheta, monsterDir);
                 }
 
-                // Spawn Knight on Floor 0 Entry Cell
-                const startCell = this.maze.floors[0].entryCell;
-                const startWorld = this.cellCenterWorld(0, startCell.r, startCell.s, config.sectors);
-                this.player.pos.set(startWorld.x, 0.05, startWorld.z);
+                // Spawn Knight at the foot of the hillside stone steps looking up toward the castle entrance!
+                const ep = this.entrancePath;
+                const spawnR = ep.startR + (ep.endR - ep.startR) * 0.56;
+                const spawnTheta = this.getPathCenterTheta(spawnR);
+                const spawnX = Math.cos(spawnTheta) * spawnR;
+                const spawnZ = Math.sin(spawnTheta) * spawnR;
+                const spawnY = this.getPathSurfaceY(spawnR) + 0.05;
+
+                const lookUpR = Math.max(balconyOuterRadius, spawnR - 4.0);
+                const lookUpTheta = this.getPathCenterTheta(lookUpR);
+                const dxUp = Math.cos(lookUpTheta) * lookUpR - spawnX;
+                const dzUp = Math.sin(lookUpTheta) * lookUpR - spawnZ;
+                const uphillYaw = Math.atan2(-dxUp, -dzUp);
+
+                this.player.pos.set(spawnX, spawnY, spawnZ);
                 this.player.vel.set(0, 0, 0);
                 this.player.currentFloor = 0;
-                this.player.yaw = startWorld.theta + Math.PI / 2;
-                this.camOrbit.yaw = this.player.yaw;
+                this.player.yaw = Math.atan2(dxUp, dzUp);
+                this.camOrbit.yaw = uphillYaw;
+                this.camOrbit.pitch = 0.14;
 
                 this.populateDebugFloors(config.floors);
                 this.updateHUD();
@@ -3084,7 +3132,34 @@
                     }
                 }
 
-                if (distFromAxis > outerWallLimit) {
+                const ep = this.entrancePath;
+                let onExteriorPath = false;
+                if (this.player.currentFloor === 0 && ep) {
+                    const pathCenterTheta = this.getPathCenterTheta(distFromAxis);
+                    let angDiff = playerTheta - pathCenterTheta;
+                    while (angDiff > Math.PI) angDiff -= Math.PI * 2;
+                    while (angDiff < -Math.PI) angDiff += Math.PI * 2;
+
+                    const lateralDist = Math.abs(angDiff) * distFromAxis;
+                    const maxPathR = ep.endR - 0.6;
+                    const allowedHalfW = (distFromAxis <= ep.balconyOuterRadius + 1.2) ? 1.55 : ep.halfWidth;
+
+                    if (distFromAxis > outerWallLimit && lateralDist < allowedHalfW + 0.35) {
+                        onExteriorPath = true;
+                        if (lateralDist > allowedHalfW) {
+                            const clampedTheta = pathCenterTheta + Math.sign(angDiff) * (allowedHalfW / Math.max(0.1, distFromAxis));
+                            p.x = Math.cos(clampedTheta) * distFromAxis;
+                            p.z = Math.sin(clampedTheta) * distFromAxis;
+                        }
+                        if (distFromAxis > maxPathR) {
+                            const clampedTheta = this.getPathCenterTheta(maxPathR) + Math.sign(angDiff) * Math.min(Math.abs(angDiff), allowedHalfW / maxPathR);
+                            p.x = Math.cos(clampedTheta) * maxPathR;
+                            p.z = Math.sin(clampedTheta) * maxPathR;
+                        }
+                    }
+                }
+
+                if (!onExteriorPath && distFromAxis > outerWallLimit) {
                     const scale = outerWallLimit / distFromAxis;
                     p.x *= scale;
                     p.z *= scale;
@@ -3150,7 +3225,10 @@
                 }
 
                 const onCenterLift = (this.centerLift && distFromAxis < CONSTANTS.INNER_RADIUS - 0.22);
-                const supportY = onCenterLift ? this.centerLift.y : floorY;
+                let supportY = onCenterLift ? this.centerLift.y : floorY;
+                if (this.player.currentFloor === 0 && !onCenterLift && distFromAxis > outerWallLimit && this.entrancePath) {
+                    supportY = this.getPathSurfaceY(distFromAxis);
+                }
 
                 if (overBalconyHole && p.y <= floorY + 0.08) {
                     this.player.currentFloor -= 1;
@@ -3696,13 +3774,14 @@
                     let camZ = targetLook.z + Math.cos(this.camOrbit.yaw) * horizDist;
 
                     const config = DIFFICULTIES[this.difficultyKey];
-                    const maxCamR = CONSTANTS.INNER_RADIUS + config.rings * CONSTANTS.RING_WIDTH + CONSTANTS.BALCONY_WIDTH - 0.5;
+                    const maxBalconyR = CONSTANTS.INNER_RADIUS + config.rings * CONSTANTS.RING_WIDTH + CONSTANTS.BALCONY_WIDTH - 0.5;
+                    const playerR = Math.hypot(p.x, p.z);
                     const camR = Math.hypot(camX, camZ);
-                    if (camR > maxCamR) {
-                        camX *= maxCamR / camR;
-                        camZ *= maxCamR / camR;
+                    if (playerR <= maxBalconyR && camR > maxBalconyR) {
+                        camX *= maxBalconyR / camR;
+                        camZ *= maxBalconyR / camR;
                     }
-                    const minCamY = this.player.currentFloor * CONSTANTS.FLOOR_HEIGHT + 0.6;
+                    const minCamY = p.y + 0.6;
                     if (camY < minCamY) camY = minCamY;
 
                     this.camera.position.lerp(new THREE.Vector3(camX, camY, camZ), Math.min(1, dt * 16));
