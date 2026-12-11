@@ -43,6 +43,24 @@
   <script>
     const cv = document.getElementById('c'), cx = cv.getContext('2d');
     const OA = document.createElement('canvas'), OB = document.createElement('canvas'), oa = OA.getContext('2d'), ob = OB.getContext('2d');
+
+    function showFatalError(err) {
+      const msg = err && err.stack ? err.stack : String(err);
+      console.error(err);
+      if (!cx) return;
+      cx.save();
+      cx.setTransform(1, 0, 0, 1, 0, 0);
+      cx.fillStyle = '#1b0b0b';
+      cx.fillRect(0, 0, cv.width || 800, cv.height || 600);
+      cx.fillStyle = '#ff8a8a';
+      cx.font = '14px monospace';
+      cx.textAlign = 'left';
+      cx.textBaseline = 'top';
+      msg.split('\n').slice(0, 12).forEach((line, i) => cx.fillText(line, 20, 20 + i * 20));
+      cx.restore();
+    }
+    window.addEventListener('error', e => showFatalError(e.error || e.message));
+
     const APPLE_WEB_APP = (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches) &&
       (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
     if (APPLE_WEB_APP) {
@@ -50,27 +68,29 @@
       document.body.style.background = 'linear-gradient(180deg, #7a5030, #35200f)';
     }
     let CW, CH, DPR;
-    function resize() { DPR = Math.min(devicePixelRatio || 1, 2); CW = cv.width = OA.width = OB.width = innerWidth * DPR | 0; CH = cv.height = OA.height = OB.height = innerHeight * DPR | 0 }
+    function resize() {
+      DPR = Math.min(devicePixelRatio || 1, 2);
+      CW = cv.width = OA.width = OB.width = Math.max(1, (innerWidth * DPR) | 0);
+      CH = cv.height = OA.height = OB.height = Math.max(1, (innerHeight * DPR) | 0);
+    }
     addEventListener('resize', resize); resize();
 
     const RAT = [0, 16 / 9, 21 / 9, 32 / 9], RN = ['Auto', '16:9', '21:9', '32:9'];
     const MODES = ['Flat', 'SBS Top/Bottom', 'SBS Left/Right', '3D Red/Cyan', 'Inficolor', 'VR'];
     const PHONE_MODE_IDS = [0, 3, 4, 5], PHONE_MODE_LABELS = ['Flat', 'Red/Cyan', 'Inficolor', 'VR'];
-    const activeGame = () => [SpaceCockpit, ThreeDRacer, TowerMaze].find(game => game.isActive()) || null;
+    const activeGame = () => [window.SpaceCockpit, window.ThreeDRacer, window.TowerMaze].find(game => game && typeof game.isActive === 'function' && game.isActive()) || null;
     const ENVIRONMENTS = ['Forrest', 'Windmill', 'Beach', 'Snow'];
     const ICONS = [['🖥️', 'My Computer', 'pc'], ['🎥', 'Videos', 'videos'], ['🖼️', 'Pictures', 'pictures'], ['🕹️', 'Games', 'games']];
     const yt = q => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q);
     const VIDEO_URL = 'https://archive.org/download/demo_3d_sbs__hd___1080p__1080_x_1920__3dff/demo_3d_sbs__hd___1080p__1080_x_1920__3dff.ia.mp4';
-    // Swap these for your own pre-selected SBS videos / games
     const VIDS = [['3D SBS Demo', 'Hosted Internet Archive video', '#28546b', '▶️', VIDEO_URL]];
     const GAMES = [
       ['🚀 Space Cockpit', 'Asteroids and saucer attack · playable in 3D', 'space-cockpit'],
-      ['🗼 3D Tower Maze', 'First-person maze · climb three floors', '3d-tower-maze'],
+      ['🗼 3D Tower Maze', 'First-person maze · climb three floors', 'tm4.html'],
       ['🏎️ 3D Racer', 'Pixel-art arcade racing · playable in 3D', '3d-racer'],
       ['➕ Your favourites', 'Edit the GAMES list in the source to add links', null]
     ];
     const PIC_FMTS = [['sbs', 'SBS'], ['hsbs', 'Half-SBS'], ['tb', 'Top/Bot'], ['2d', '2D']];
-    // Pre-selected 3D SBS / Top-Bottom / 2D pictures from images/
     const USER_PICS = [
       ['Alpine Sunrise', 'images/alpine_sunrise_sbs.jpg', 'sbs'],
       ['Orbit Ring', 'images/space_planet_sbs.jpg', 'sbs'],
@@ -80,7 +100,7 @@
 
     let mode = 0, anaglyphSwap = false, environment = 0, wallpaperPic = null, SEP = 34, aSel = 0, A = 16 / 9, AUTO = 16 / 9, mx = 800, my = 450, activeSg = 0, win = null, hover = null, T = 0, UI = {}, UL = [], toastT = '', toastU = 0, video = null, dragControl = null, picIdx = 0, picPage = 0;
     let motionEnabled = false, motionListenerAdded = false, motionBaseBeta = null, motionBaseGamma = null;
-    let FS = 1, PX = 1, gameFrameTime = 0; // PX converts CSS pixels to the canvas's 900-unit stage
+    let FS = 1, PX = 1, gameFrameTime = 0, stageW = 900 * A;
     let motionX = 0, motionY = 0, motionTargetX = 0, motionTargetY = 0;
     const pics = [];
     function inferPicFmt(name, w, h) {
@@ -107,10 +127,110 @@
     addProceduralPic('Forrest', drawForrest, 'sbs');
     addProceduralPic('Windmill', drawWindmill, 'sbs');
     addProceduralPic('Snow', (c, sg, W) => drawSnow(c, sg, W, { x: 70, y: 70, w: W - 140, h: 700 }), 'sbs');
-    const BUILTIN_PICS = pics.length; // only built-in pictures can be remembered as wallpaper (opened files don't survive a reload)
+    const BUILTIN_PICS = pics.length;
     const fileInput = document.createElement('input');
     fileInput.type = 'file'; fileInput.accept = 'image/*'; fileInput.multiple = true; fileInput.style.display = 'none';
     document.body.appendChild(fileInput);
+
+    // Embedded HTML Game Overlay (renders tm4.html inside the VR Desktop window frame, supporting Flat, SBS & Red/Cyan)
+    let embeddedGameUrl = null;
+    const gameOverlay = document.createElement('div');
+    Object.assign(gameOverlay.style, {
+      position: 'fixed', inset: '0', zIndex: '30', display: 'none', pointerEvents: 'none'
+    });
+    const gameEyeFrames = [0, 1].map(() => {
+      const f = document.createElement('iframe');
+      Object.assign(f.style, {
+        position: 'fixed', border: 'none', borderRadius: '22px',
+        boxShadow: '0 12px 40px rgba(0,0,0,0.75)', pointerEvents: 'auto', display: 'none',
+        background: '#120c1c'
+      });
+      gameOverlay.appendChild(f);
+      return f;
+    });
+    const exitGameBtn = document.createElement('button');
+    exitGameBtn.textContent = '✕ Exit Game';
+    Object.assign(exitGameBtn.style, {
+      position: 'fixed', top: '14px', right: '14px', zIndex: '40',
+      padding: '8px 16px', borderRadius: '999px',
+      background: 'rgba(16,24,32,0.9)', color: '#ffd678',
+      border: '1px solid rgba(255,214,120,0.55)',
+      font: '600 13px system-ui, Segoe UI, sans-serif',
+      cursor: 'pointer', pointerEvents: 'auto',
+      boxShadow: '0 4px 16px rgba(0,0,0,0.6)'
+    });
+    exitGameBtn.addEventListener('click', closeEmbeddedGame);
+    gameOverlay.appendChild(exitGameBtn);
+    document.body.appendChild(gameOverlay);
+
+    function openEmbeddedGame(url) {
+      embeddedGameUrl = url;
+      win = null;
+      gameEyeFrames[0].src = url;
+      gameEyeFrames[1].src = (mode >= 1 && mode <= 4) ? url : 'about:blank';
+      gameOverlay.style.display = 'block';
+      syncEmbeddedGameLayout();
+      toast('Loaded 3D Tower Maze · press Esc or ✕ Exit Game to return', 3500);
+    }
+
+    function closeEmbeddedGame() {
+      if (!embeddedGameUrl) return;
+      embeddedGameUrl = null;
+      gameOverlay.style.display = 'none';
+      gameEyeFrames.forEach(f => { f.src = 'about:blank'; f.style.display = 'none'; });
+    }
+
+    function syncEmbeddedGameLayout() {
+      if (!embeddedGameUrl) return;
+      const V = vps();
+      const isStereo = mode >= 1 && mode <= 4;
+      if (isStereo && gameEyeFrames[1].getAttribute('src') !== embeddedGameUrl) {
+        gameEyeFrames[1].src = embeddedGameUrl;
+      }
+      const eyeCount = isStereo ? 2 : 1;
+      for (let i = 0; i < 2; i++) {
+        const f = gameEyeFrames[i];
+        if (i >= eyeCount) {
+          f.style.display = 'none';
+          continue;
+        }
+        const v = (mode === 1 || mode === 2) ? V[i] : V[0];
+        const sg = (mode === 0) ? activeSg : (i === 0 ? -1 : 1);
+        const fitInfo = fit(v);
+        const OP = frameOpening(stageW);
+        const shiftX = uox(.65, sg);
+        const leftPx = (v.x + (fitInfo.sx + (OP.x + shiftX) * fitInfo.k) * v.kx) / DPR;
+        const topPx = (v.y + (fitInfo.sy + OP.y * fitInfo.k) * v.ky) / DPR;
+        const widthPx = (OP.w * fitInfo.k * v.kx) / DPR;
+        const heightPx = (OP.h * fitInfo.k * v.ky) / DPR;
+
+        f.style.display = 'block';
+        f.style.left = `${leftPx.toFixed(1)}px`;
+        f.style.top = `${topPx.toFixed(1)}px`;
+        f.style.width = `${Math.max(10, widthPx).toFixed(1)}px`;
+        f.style.height = `${Math.max(10, heightPx).toFixed(1)}px`;
+
+        if (mode === 3) {
+          const isCyan = (i === 0) ? anaglyphSwap : !anaglyphSwap;
+          f.style.mixBlendMode = i === 1 ? 'screen' : 'normal';
+          f.style.filter = isCyan
+            ? 'sepia(1) hue-rotate(140deg) saturate(4) brightness(0.95)'
+            : 'sepia(1) hue-rotate(315deg) saturate(5) brightness(0.95)';
+          f.style.pointerEvents = i === 0 ? 'auto' : 'none';
+        } else if (mode === 4) {
+          f.style.mixBlendMode = i === 1 ? 'screen' : 'normal';
+          f.style.filter = i === 0
+            ? 'sepia(1) hue-rotate(265deg) saturate(4) brightness(0.95)'
+            : 'sepia(1) hue-rotate(85deg) saturate(4) brightness(0.95)';
+          f.style.pointerEvents = i === 0 ? 'auto' : 'none';
+        } else {
+          f.style.mixBlendMode = 'normal';
+          f.style.filter = 'none';
+          f.style.pointerEvents = 'auto';
+        }
+      }
+    }
+
     function loadLocalPicFiles(files) {
       const imgs = [...files].filter(f => !f.type || f.type.startsWith('image/'));
       if (!imgs.length) { toast('Please select an image file.', 4000); return }
@@ -131,19 +251,16 @@
     const LAY = [.04, .16, .28, .4, .55].map((d, i) => ({ d, trees: Array.from({ length: [14, 18, 22, 18, 12][i] }, () => ({ u: rnd(), h: 140 + rnd() * 160 + i * 50, w: 60 + rnd() * 50 + i * 14, p: rnd() * 6 })) }));
     const FLY = Array.from({ length: 60 }, () => ({ u: rnd(), v: rnd(), d: .3 + rnd() * .7, p: rnd() * 9, s: 1 + rnd() * 2.5 }));
     const ox = (d, s) => s * (.5 - d) * SEP;
-    // Foreground UI (icons, clock, toolbar, windows, cursor): keep stereo depth offsets, but no mouse parallax in Flat mode
     const uox = (d, s) => ox(d, mode == 0 ? 0 : s);
     const backgroundX = (d, s) => ox(d, s) + motionX * (.5 - d);
     const backgroundY = d => motionY * (.5 - d);
     const moveBackground = (c, d, s) => c.translate(backgroundX(d, s), backgroundY(d));
 
     function tx(c, s, x, y, sz, col, al = 'center', wt = 500, mw) { c.font = `${wt} ${sz}px system-ui,Segoe UI,sans-serif`; c.textAlign = al; c.textBaseline = 'middle'; c.fillStyle = col; if (mw) c.fillText(s, x, y, mw); else c.fillText(s, x, y) }
-    // Emoji glyph placement in canvas is unreliable on iOS Safari (drawn offset from textAlign center),
-    // so render each emoji once, crop to its real pixel bounds, and draw that centered.
     const EMOJI_CACHE = {};
     function emojiSprite(s, sz) {
       const key = s + sz; if (EMOJI_CACHE[key]) return EMOJI_CACHE[key];
-      const k = 3, n = sz * k * 2 | 0, o = document.createElement('canvas'); o.width = o.height = n;
+      const k = 3, n = Math.max(4, (sz * k * 2) | 0), o = document.createElement('canvas'); o.width = o.height = n;
       const g = o.getContext('2d', { willReadFrequently: true });
       g.font = `500 ${sz * k}px system-ui,Segoe UI,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(s, n / 2, n / 2);
       const d = g.getImageData(0, 0, n, n).data; let x0 = n, y0 = n, x1 = -1, y1 = -1;
@@ -161,7 +278,13 @@
       tx(c, s, x, y, sz, '#fff', 'center', wt, mw);
       c.restore();
     }
-    function rr(c, r, rad, fill, stroke) { c.beginPath(); c.roundRect(r.x, r.y, r.w, r.h, rad); if (fill) { c.fillStyle = fill; c.fill() } if (stroke) { c.strokeStyle = stroke; c.lineWidth = 2; c.stroke() } }
+    function rr(c, r, rad, fill, stroke) {
+      c.beginPath();
+      if (typeof c.roundRect === 'function') c.roundRect(r.x, r.y, r.w, r.h, rad);
+      else c.rect(r.x, r.y, r.w, r.h);
+      if (fill) { c.fillStyle = fill; c.fill() }
+      if (stroke) { c.strokeStyle = stroke; c.lineWidth = 2; c.stroke() }
+    }
     function btn(c, id, label, on) { const r = UI[id]; if (!r) return; rr(c, r, 10, on ? 'rgba(255,214,120,.92)' : hover === id ? 'rgba(255,255,255,.38)' : 'rgba(255,255,255,.16)', 'rgba(255,255,255,.35)'); tx(c, label, r.x + r.w / 2, r.y + r.h / 2, 15, on ? '#2a1a08' : '#fff') }
     function pine(c, x, by, w, h, sw) { c.fillRect(x - w * .05, by - h * .14, w * .1, h * .14); for (let k = 0; k < 3; k++) { const y0 = by - h * .1 - k * h * .27, tw = w * (1 - k * .22); c.beginPath(); c.moveTo(x - tw / 2, y0); c.lineTo(x + sw * (k + 1) / 3, y0 - h * .42); c.lineTo(x + tw / 2, y0); c.fill() } }
 
@@ -174,28 +297,23 @@
       c.fillStyle = g; c.fillRect(-300, 0, W + 600, 540);
       c.fillStyle = '#ffe2a6'; c.beginPath(); c.arc(sunX, sunY, 48, 0, Math.PI * 2); c.fill(); c.restore();
 
-      // Far hills and patchwork countryside
       c.save(); moveBackground(c, .12, sg);
       [[.35, 450, '#66765a'], [.57, 485, '#74804d'], [.78, 455, '#536849']].forEach(([u, y, col], i) => {
         c.fillStyle = col; c.beginPath(); c.moveTo(-300, 520 + i * 12); c.quadraticCurveTo(W * u, y, W + 300, 520 + i * 8); c.lineTo(W + 300, 700); c.lineTo(-300, 700); c.closePath(); c.fill();
       });
       c.fillStyle = 'rgba(255,214,132,.22)';
       for (let i = 0; i < 9; i++) { const x = i * W / 8 - 80; c.beginPath(); c.ellipse(x, 506 + Math.sin(i * 2) * 15, 85, 15, -.08, 0, Math.PI * 2); c.fill() }
-      // distant tree line
       c.fillStyle = '#384d3b';
       for (let i = 0; i < 28; i++) { const x = i * (W + 100) / 27 - 50, h = 30 + (i * 17 % 27); c.beginPath(); c.arc(x, 500 - h * .45, h * .42, 0, Math.PI * 2); c.fill(); c.fillRect(x - 3, 495 - h * .35, 6, h * .55) }
       c.restore();
 
-      // Rolling field behind the enclosure
       c.save(); moveBackground(c, .3, sg);
       g = c.createLinearGradient(0, 470, 0, 780); g.addColorStop(0, '#9b914e'); g.addColorStop(.5, '#817642'); g.addColorStop(1, '#665838');
       c.fillStyle = g; c.beginPath(); c.moveTo(-300, 535); c.quadraticCurveTo(W * .36, 485, W + 300, 550); c.lineTo(W + 300, 920); c.lineTo(-300, 920); c.closePath(); c.fill();
-      // narrow sunlit field tracks
       c.strokeStyle = 'rgba(241,198,111,.2)'; c.lineWidth = 18;
       for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(W * (.12 + i * .22), 560); c.quadraticCurveTo(W * (.18 + i * .19), 690, W * (.08 + i * .24), 920); c.stroke() }
       c.restore();
 
-      // Mill tower, roof, and animated four-sail rotor
       c.save(); moveBackground(c, .42, sg);
       const mx = W * .67, baseY = 675, hubY = 390;
       c.fillStyle = 'rgba(30,33,28,.22)'; c.beginPath(); c.ellipse(mx + 24, baseY + 4, 92, 18, 0, 0, Math.PI * 2); c.fill();
@@ -212,14 +330,12 @@
       }
       c.fillStyle = '#5c4938'; c.beginPath(); c.arc(0, 0, 10, 0, Math.PI * 2); c.fill(); c.restore(); c.restore();
 
-      // An occasional small flock crossing the sunset
       const birdPhase = T % 34;
       if (birdPhase > 4 && birdPhase < 14) {
         const p = (birdPhase - 4) / 10, bx = -60 + p * (W + 120), by = 165 + Math.sin(p * Math.PI * 2) * 20;
         [0, 1, 2].forEach(i => drawGull(c, bx - i * 34, by + i * 17, .7 - i * .1, Math.sin(T * 7 + i) * .7, 1, .75));
       }
 
-      // Two fence rows at different stereo depths enclose the mill field
       const fence = (y, span, postGap, alpha) => {
         c.save(); c.globalAlpha = alpha; c.strokeStyle = '#59442f'; c.lineWidth = 7;
         [y, y + 35].forEach(railY => { c.beginPath(); c.moveTo(-100, railY); c.lineTo(W + 100, railY + 10); c.stroke() });
@@ -231,7 +347,6 @@
       };
       c.save(); moveBackground(c, .52, sg); fence(622, W, 120, .78); c.restore();
 
-      // Foreground wheat sways in the breeze, with heads catching the last light
       c.save(); moveBackground(c, .88, sg);
       g = c.createLinearGradient(0, 650, 0, 920); g.addColorStop(0, 'rgba(176,139,56,.15)'); g.addColorStop(1, '#6f542d'); c.fillStyle = g; c.fillRect(-300, 650, W + 600, 300);
       const stems = Math.ceil(W / 22) + 18;
@@ -249,7 +364,6 @@
       c.save(); moveBackground(c, .96, sg); c.fillStyle = 'rgba(58,43,25,.48)'; c.fillRect(-300, 900, W + 600, 35); c.restore();
     }
 
-    // Snow scene: layered mountains, snow-laden pines, a snowman and snowfall spread across depths
     const SNOW_PEAKS = [[.0, 330], [.12, 190], [.24, 300], [.38, 150], [.52, 280], [.66, 175], [.8, 290], [.92, 205], [1.05, 320]];
     const SNOW_LAY = [.2, .3, .42].map((d, i) => ({ d, trees: Array.from({ length: [16, 13, 9][i] }, () => ({ u: rnd(), h: 130 + rnd() * 110 + i * 60, w: 60 + rnd() * 40 + i * 16 })) }));
     const FLAKES = Array.from({ length: 170 }, () => ({ u: rnd(), v: rnd(), d: .15 + rnd() * .85, p: rnd() * 9, sp: .03 + rnd() * .03 }));
@@ -258,7 +372,6 @@
       for (let k = 0; k < 3; k++) {
         const y0 = by - h * .1 - k * h * .27, tw = w * (1 - k * .22), ay = y0 - h * .42;
         c.fillStyle = green; c.beginPath(); c.moveTo(x - tw / 2, y0); c.lineTo(x, ay); c.lineTo(x + tw / 2, y0); c.fill();
-        // snow cap with a scalloped lower edge, plus a snow line along the branch tips
         const f = .55, cy = ay + (y0 - ay) * f, hw = tw / 2 * f;
         c.fillStyle = snow; c.beginPath(); c.moveTo(x, ay); c.lineTo(x + hw, cy);
         for (let j = 3; j >= 0; j--) { const xa = x - hw + (2 * hw) * j / 4, xb = x - hw + (2 * hw) * (j + 1) / 4; c.quadraticCurveTo((xa + xb) / 2, cy + h * .045, xa, cy) }
@@ -282,13 +395,11 @@
       c.restore();
     }
     function drawSnow(c, sg, W, OP) {
-      // sky
       c.save(); moveBackground(c, .02, sg);
       let g = c.createLinearGradient(0, 0, 0, 520); g.addColorStop(0, '#6f8fb8'); g.addColorStop(.6, '#c4d3e6'); g.addColorStop(1, '#eef2f8'); c.fillStyle = g; c.fillRect(-300, 0, W + 600, 900);
       g = c.createRadialGradient(W * .3, 210, 4, W * .3, 210, 200); g.addColorStop(0, 'rgba(255,250,235,.85)'); g.addColorStop(1, 'rgba(255,250,235,0)'); c.fillStyle = g; c.fillRect(-300, 0, W + 600, 500);
       c.fillStyle = '#fffaf0'; c.beginPath(); c.arc(W * .3, 210, 30, 0, Math.PI * 2); c.fill();
       c.restore();
-      // mountains: far range, then a nearer range, each with snow caps
       [[.06, 0, '#8a9cbc', 1], [.12, .07, '#6d81a6', 1.25]].forEach(([d, shift, rock, k]) => {
         c.save(); moveBackground(c, d, sg);
         const pts = SNOW_PEAKS.map(([u, y]) => [-300 + ((u + shift) % 1.1) * (W + 600), 160 + (y - 160) * (k == 1 ? 1 : .9) + (k - 1) * 120]).sort((a, b) => a[0] - b[0]);
@@ -304,7 +415,6 @@
         c.fillStyle = 'rgba(235,242,252,.35)'; c.fillRect(-300, 450, W + 600, 200);
         c.restore();
       });
-      // snowy ground + tree layers
       SNOW_LAY.forEach((L, i) => {
         const by = 540 + i * 60; c.save(); moveBackground(c, L.d, sg);
         c.fillStyle = ['#e3eaf4', '#edf2f9', '#f5f8fc'][i]; c.beginPath(); c.moveTo(-300, by + 10);
@@ -313,17 +423,14 @@
         L.trees.forEach(r => snowyPine(c, -150 + r.u * (W + 300), by + 6, r.w, r.h, green, i == 0 ? '#eef3fa' : '#ffffff'));
         c.restore();
       });
-      // snowman on a drift
       c.save(); moveBackground(c, .5, sg);
       c.fillStyle = '#fbfdff'; c.beginPath(); c.ellipse(W * .66, 720, Math.min(260, W * .3), 46, 0, 0, Math.PI * 2); c.fill();
       drawSnowman(c, W * .66, 722, Math.min(1, W / 900));
       c.restore();
-      // foreground snow bank + big snowy pines framing the view
       c.save(); moveBackground(c, .6, sg); c.fillStyle = '#ffffff'; c.fillRect(-300, 740, W + 600, 200); c.restore();
       c.save(); moveBackground(c, .8, sg); snowyPine(c, OP.x + 20, 810, 330, 720, '#173a2c', '#ffffff'); snowyPine(c, W - OP.x - 10, 810, 290, 640, '#173a2c', '#ffffff');
       c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(-300, 920); c.lineTo(-300, 760); c.quadraticCurveTo(OP.x + 20, 715, OP.x + 240, 770); c.quadraticCurveTo(W / 2, 800, W - OP.x - 220, 772); c.quadraticCurveTo(W - OP.x, 718, W + 300, 760); c.lineTo(W + 300, 920); c.closePath(); c.fill();
       c.restore();
-      // falling snowflakes, nearer ones bigger and faster
       c.fillStyle = '#ffffff';
       FLAKES.forEach(f => {
         c.save(); moveBackground(c, f.d, sg);
@@ -337,16 +444,12 @@
       c.save(); c.translate(x, y); c.scale(dir * sc, sc); c.globalAlpha = alpha;
       const lift = flap * 11, tip = flap * 16;
       c.lineCap = 'round'; c.lineJoin = 'round';
-      // back wing
       c.beginPath(); c.moveTo(-2, -1); c.quadraticCurveTo(-11, -10 - lift * .7, -24, -6 - tip); c.quadraticCurveTo(-13, -5 - lift * .4, -4, 1); c.closePath();
       c.fillStyle = '#dde5ed'; c.fill(); c.strokeStyle = 'rgba(70,90,110,.55)'; c.lineWidth = 1.2; c.stroke();
-      // dark wingtip (back)
       c.beginPath(); c.moveTo(-19, -7 - tip * .82); c.lineTo(-24, -6 - tip); c.lineTo(-18, -5 - tip * .7); c.closePath(); c.fillStyle = '#2d3a46'; c.fill();
-      // body & beak
       c.fillStyle = '#fbfdff'; c.beginPath(); c.ellipse(0, 1, 9, 3, 0, 0, Math.PI * 2); c.fill();
       c.beginPath(); c.arc(8, 0, 2.7, 0, Math.PI * 2); c.fill();
       c.fillStyle = '#e89335'; c.beginPath(); c.moveTo(10.2, -.6); c.lineTo(14.5, .4); c.lineTo(10.2, 1.3); c.closePath(); c.fill();
-      // front wing
       c.beginPath(); c.moveTo(-1, 0); c.quadraticCurveTo(3, -12 - lift, -16, -9 - tip * 1.05); c.quadraticCurveTo(-6, -5 - lift * .5, 2, 1.5); c.closePath();
       c.fillStyle = '#ffffff'; c.fill(); c.strokeStyle = 'rgba(65,85,105,.65)'; c.lineWidth = 1.2; c.stroke();
       c.beginPath(); c.moveTo(-12, -9.2 - tip * .86); c.lineTo(-16, -9 - tip * 1.05); c.lineTo(-11, -7.2 - tip * .75); c.closePath(); c.fillStyle = '#26323d'; c.fill();
@@ -357,7 +460,6 @@
       const LOOP = 48, TAU = Math.PI * 2, p = (((T % LOOP) + LOOP) % LOOP) / LOOP;
       const shoreY = x => 552 + Math.sin((x / W) * Math.PI * 1.15 - .3) * 24 + Math.sin(x * .007) * 6;
 
-      // Sky & sun (deep background)
       c.save(); moveBackground(c, .02, sg);
       let g = c.createLinearGradient(0, 0, 0, 360);
       g.addColorStop(0, '#2c7ec4'); g.addColorStop(.58, '#72c2e8'); g.addColorStop(1, '#f8e6c7');
@@ -369,13 +471,11 @@
       c.fillStyle = '#fff8dc'; c.beginPath(); c.arc(sunX, sunY, 36, 0, TAU); c.fill();
       c.restore();
 
-      // Distant coastal headland
       c.save(); moveBackground(c, .08, sg);
       c.fillStyle = 'rgba(84,128,156,.36)';
       c.beginPath(); c.moveTo(-300, 342); c.quadraticCurveTo(W * .04, 314, W * .24, 342); c.lineTo(-300, 342); c.fill();
       c.restore();
 
-      // Drifting sunlit clouds on seamless loop
       const clouds = [[.08, 125, 110, 26, .06], [.31, 165, 86, 20, .11], [.54, 112, 130, 28, .06], [.78, 148, 92, 22, .11], [.93, 182, 74, 18, .06]];
       clouds.forEach(([u, cy, cw, ch, d]) => {
         c.save(); moveBackground(c, d, sg);
@@ -387,7 +487,6 @@
         c.restore();
       });
 
-      // Ocean base & sun sparkles
       c.save(); moveBackground(c, .18, sg);
       g = c.createLinearGradient(0, 336, 0, 610);
       g.addColorStop(0, '#0a6184'); g.addColorStop(.38, '#1389a6'); g.addColorStop(.78, '#38c0c8'); g.addColorStop(1, '#79dfd5');
@@ -400,7 +499,6 @@
       }
       c.globalAlpha = 1; c.restore();
 
-      // Traveling offshore swells moving toward shore
       for (let i = 0; i < 6; i++) {
         const u = (i / 6 + p * 8) % 1;
         const wy = 342 + Math.pow(u, 1.42) * 192;
@@ -416,7 +514,6 @@
         c.restore();
       }
 
-      // Sandy beach & wet-sand sheen
       c.save(); moveBackground(c, .5, sg);
       const sand = c.createLinearGradient(0, 520, 0, 810);
       sand.addColorStop(0, '#efd09c'); sand.addColorStop(.45, '#daae73'); sand.addColorStop(1, '#ba8850');
@@ -436,7 +533,6 @@
       c.closePath(); c.fill();
       c.restore();
 
-      // Rolling surf waves washing onto and receding from the beach
       for (let w = 0; w < 2; w++) {
         const wp = (p * 6 + w * .5) % 1;
         const surge = wp < .42 ? Math.sin((wp / .42) * Math.PI * .5) : Math.cos(((wp - .42) / .58) * Math.PI * .5);
@@ -471,7 +567,6 @@
         c.restore();
       }
 
-      // Foreground shells & coastal sea grass
       c.save(); moveBackground(c, .62, sg);
       [[W * .76, 686, 1], [W * .81, 710, -1], [W * .22, 694, 1]].forEach(([sx, sy, rot]) => {
         c.save(); c.translate(sx, sy); c.rotate(rot * .3);
@@ -491,7 +586,6 @@
       });
       c.restore();
 
-      // Framing palm fronds in upper-left foreground
       c.save(); moveBackground(c, .76, sg);
       for (let f = 0; f < 5; f++) {
         const ang = -.15 + f * .26 + Math.sin(p * TAU * 8 + f * .7) * .03;
@@ -507,7 +601,6 @@
       }
       c.restore();
 
-      // Occasional seagulls flying overhead on the loop
       if (p >= .04 && p <= .24) {
         const u = (p - .04) / .20, gx = -100 + u * (W + 200);
         const gy = 175 - Math.sin(u * Math.PI) * 52 + Math.sin(u * TAU * 2) * 6;
@@ -533,8 +626,10 @@
     function phoneLayout() { return Math.min(innerWidth, innerHeight) < 600 }
     function frameOpening(W) {
       const H = 900, phoneScreen = phoneLayout(), landscapeScreen = phoneScreen && innerWidth > innerHeight;
-      const side = landscapeScreen ? 130 * FS : 70 * FS, top = phoneScreen && !landscapeScreen ? 130 * FS : 70 * FS, bottom = landscapeScreen ? 70 * FS : 130 * FS;
-      return { x: side, y: top, w: W - 2 * side, h: H - top - bottom };
+      const side = Math.min(W * 0.25, landscapeScreen ? 130 * FS : 70 * FS);
+      const top = phoneScreen && !landscapeScreen ? 130 * FS : 70 * FS;
+      const bottom = landscapeScreen ? 70 * FS : 130 * FS;
+      return { x: side, y: top, w: Math.max(20, W - 2 * side), h: Math.max(20, H - top - bottom) };
     }
     function compactLayout(W) { return W < 800 || phoneLayout() }
     function visibleModeIndexes(W) { return phoneLayout() ? [] : compactLayout(W) ? PHONE_MODE_IDS : MODES.map((_, k) => k) }
@@ -554,7 +649,6 @@
     }
 
     function buildUI(W) {
-      // Record depth layer `d` with each hit region so hit() applies the exact same uox(d, sg) shift used when rendering
       const u = [], P = (id, x, y, w, h, d = .5) => u.push({ id, x, y, w, h, d });
       const compact = compactLayout(W), phone = phoneLayout(), landscapePhone = phone && innerWidth > innerHeight;
       const iconTop = compact ? 200 : 110, iconX = compact ? 50 : 95;
@@ -566,7 +660,7 @@
 
       const visibleModes = visibleModeIndexes(W);
       const modeGap = compact ? 4 : 10;
-      const modeW = landscapePhone ? 110 * PX : compact ? (W - 24 - modeGap * (visibleModes.length - 1)) / visibleModes.length : 130;
+      const modeW = landscapePhone ? 110 * PX : compact ? (W - 24 - modeGap * (visibleModes.length - 1)) / Math.max(1, visibleModes.length) : 130;
       const x0 = landscapePhone ? (W - visibleModes.length * modeW - (visibleModes.length - 1) * modeGap) / 2 : compact ? 12 : W / 2 - 415;
       visibleModes.forEach((k, i) => P('m' + k, x0 + i * (modeW + modeGap), 900 - 108 * FS, modeW, 88 * FS, .7));
 
@@ -674,9 +768,14 @@
     function eye(c, sg, W) {
       const H = 900, OP = frameOpening(W), phone = phoneLayout(), landscapePhone = phone && innerWidth > innerHeight;
       const cornerRadius = Math.max(1, Math.min(38 * FS, OP.w * .1, OP.h * .1));
-      const screenPath = () => { c.beginPath(); c.roundRect(OP.x, OP.y, OP.w, OP.h, cornerRadius) };
+      const screenPath = () => {
+        c.beginPath();
+        if (typeof c.roundRect === 'function') c.roundRect(OP.x, OP.y, OP.w, OP.h, cornerRadius);
+        else c.rect(OP.x, OP.y, OP.w, OP.h);
+      };
       c.save(); screenPath(); c.clip();
-      if (activeGame()) activeGame().draw(c, sg, W, OP, SEP);
+      const game = activeGame();
+      if (game) game.draw(c, sg, W, OP, SEP);
       else if (wallpaperPic) drawPicWallpaper(c, wallpaperPic, OP, sg, W);
       else if (environment == 0) drawForrest(c, sg, W);
       else if (environment == 1) drawWindmill(c, sg, W);
@@ -684,49 +783,48 @@
       else drawSnow(c, sg, W, OP);
       c.restore();
 
-      // window frame (at screen plane)
-      let g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#7a5030'); g.addColorStop(1, '#35200f'); c.fillStyle = g; c.beginPath(); c.rect(0, 0, W, H); c.roundRect(OP.x, OP.y, OP.w, OP.h, cornerRadius); c.fill('evenodd');
+      let g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#7a5030'); g.addColorStop(1, '#35200f'); c.fillStyle = g;
+      c.beginPath(); c.rect(0, 0, W, H);
+      if (typeof c.roundRect === 'function') c.roundRect(OP.x, OP.y, OP.w, OP.h, cornerRadius);
+      else c.rect(OP.x, OP.y, OP.w, OP.h);
+      c.fill('evenodd');
       c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = 8; screenPath(); c.stroke();
       const appleTouch = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
       if (!appleTouch) { c.strokeStyle = 'rgba(255,220,170,.25)'; c.lineWidth = 3; c.strokeRect(6, 6, W - 12, H - 12) }
-      if (activeGame()) {
+      if (game) {
         c.save(); screenPath(); c.clip();
-        activeGame().drawForeground(c, sg, W, OP, SEP);
+        game.drawForeground(c, sg, W, OP, SEP);
         c.restore();
       }
 
-      // icons
-      if (!activeGame()) {
-      c.save(); c.translate(uox(.75, sg), 0); c.shadowColor = 'rgba(0,0,0,.7)'; c.shadowBlur = 8 * FS;
-      const ic = (r, e, l, hot) => {
-        const center = r.x + r.w / 2;
-        const bounds = { x: center - r.w * FS / 2, y: r.y, w: r.w * FS, h: r.h * FS };
-        c.save(); c.shadowBlur = 0; if (hot) rr(c, bounds, 14 * FS, 'rgba(255,255,255,.22)', 'rgba(255,255,255,.4)'); c.restore();
-        const iconSize = phone ? 34 * PX : 58, iconY = r.y + (phone ? (landscapePhone ? 28 : 31) * PX : 44);
-        const labelY = r.y + (phone ? (landscapePhone ? 59 : 64) * PX : 90 * FS), labelSize = phone ? 14 * PX : 17 * FS;
-        emoji(c, e, center, iconY, iconSize);
-        c.save(); c.shadowBlur = 0; c.font = `500 ${labelSize}px system-ui,Segoe UI,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = (phone ? 3 * PX : 4 * FS); c.strokeStyle = 'rgba(0,0,0,.55)'; c.strokeText(l, center, labelY); c.restore();
-        tx(c, l, center, labelY, labelSize, '#fff');
-      };
-      ICONS.forEach((o, i) => ic(UI['i' + i], o[0], o[1], hover == 'i' + i || win == o[2]));
-      ic(UI.trash, '🗑️', 'Trash', hover == 'trash');
-      c.restore();
+      if (!game) {
+        c.save(); c.translate(uox(.75, sg), 0); c.shadowColor = 'rgba(0,0,0,.7)'; c.shadowBlur = 8 * FS;
+        const ic = (r, e, l, hot) => {
+          const center = r.x + r.w / 2;
+          const bounds = { x: center - r.w * FS / 2, y: r.y, w: r.w * FS, h: r.h * FS };
+          c.save(); c.shadowBlur = 0; if (hot) rr(c, bounds, 14 * FS, 'rgba(255,255,255,.22)', 'rgba(255,255,255,.4)'); c.restore();
+          const iconSize = phone ? 34 * PX : 58, iconY = r.y + (phone ? (landscapePhone ? 28 : 31) * PX : 44);
+          const labelY = r.y + (phone ? (landscapePhone ? 59 : 64) * PX : 90 * FS), labelSize = phone ? 14 * PX : 17 * FS;
+          emoji(c, e, center, iconY, iconSize);
+          c.save(); c.shadowBlur = 0; c.font = `500 ${labelSize}px system-ui,Segoe UI,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = (phone ? 3 * PX : 4 * FS); c.strokeStyle = 'rgba(0,0,0,.55)'; c.strokeText(l, center, labelY); c.restore();
+          tx(c, l, center, labelY, labelSize, '#fff');
+        };
+        ICONS.forEach((o, i) => ic(UI['i' + i], o[0], o[1], hover == 'i' + i || win == o[2]));
+        ic(UI.trash, '🗑️', 'Trash', hover == 'trash');
+        c.restore();
       }
 
-      // clock
       c.save(); c.translate(uox(.8, sg), 0); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 24 * FS; const d = new Date();
       const timeY = phone ? 54 * PX : 105 * FS, dateY = phone ? 90 * PX : 180 * FS;
       tx3D(c, d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), W / 2, timeY, phone ? 50 * PX : 150 * FS, 300, W - 32);
       tx3D(c, d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }), W / 2, dateY, phone ? 16 * PX : 32 * FS, 400, W - 32);
       c.restore();
 
-      // toolbar
       c.save(); c.translate(uox(.7, sg), 0);
       const compact = compactLayout(W), visibleModes = visibleModeIndexes(W);
       visibleModes.forEach((k, i) => {
         const r = UI['m' + k], on = mode == k;
         rr(c, r, 14 * FS, on ? 'rgba(255,214,120,.28)' : hover == 'm' + k ? 'rgba(255,255,255,.25)' : 'rgba(0,0,0,.35)', on ? '#ffd678' : 'rgba(255,255,255,.3)');
-        // contents are laid out for an 88-tall button and scaled with the frame
         const small = compact && !landscapePhone && FS > .95;
         c.save(); c.translate(r.x + r.w / 2, r.y); c.scale(FS, FS);
         c.save(); c.translate(0, 34); if (small) c.scale(.78, .78); modeIcon(c, k, 0, 0); c.restore();
@@ -743,7 +841,6 @@
         tx(c, toastT, W / 2, 737, Math.min(17, W * .04), '#fff', 'center', 500, toastW - 24); c.restore();
       }
 
-      // window
       if (win) {
         c.save(); c.translate(uox(.9, sg), 0);
         const R = UI.win, compact = compactLayout(W), pictureCompact = compact && (win == 'pictures' || win == 'viewer');
@@ -848,7 +945,6 @@
         c.restore();
       }
 
-      // cursor (nearest depth)
       c.save(); c.translate(uox(1, sg) + mx, my); c.scale(1.25, 1.25); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 8; c.shadowOffsetY = 4;
       c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 24); c.lineTo(6, 19); c.lineTo(11, 30); c.lineTo(15, 28); c.lineTo(10, 17.5); c.lineTo(18, 17.5); c.closePath();
       c.fillStyle = hover && hover != 'win' ? '#ffd678' : '#fff'; c.fill(); c.shadowColor = 'transparent'; c.lineWidth = 1.5; c.strokeStyle = '#000'; c.stroke(); c.restore();
@@ -886,8 +982,6 @@
     function openVideoPlayer(url = VIDEO_URL) {
       if (!video) {
         video = document.createElement('video');
-        // No crossOrigin: archive.org redirects to mirrors that send no CORS headers, which makes a CORS request fail.
-        // The main canvas is never read back, so drawing a non-CORS (tainting) video into it is fine.
         video.preload = 'auto';
         video.playsInline = true;
         video.volume = .8;
@@ -911,7 +1005,6 @@
     }
 
     function playerProjectionBounds(R) {
-      // Fit inside the player window viewport while matching the per-eye aspect ratio
       return { x: R.x + 24, y: R.y + 62, w: R.w - 48, h: playerVideoH(R.w) };
     }
     function playerVideoH(ww) { return ww < 700 ? Math.round((ww - 48) * .75) : 318 }
@@ -963,7 +1056,10 @@
       if (pic && pic.draw) {
         const eyeSg = thumb || pic.fmt === '2d' ? 0 : (pic.swap ? -sg : sg);
         const bw = 1460, bh = 700, s = Math.max((vp.w - 2) / bw, (vp.h - 2) / bh);
-        c.save(); c.beginPath(); c.roundRect(vp.x + 1, vp.y + 1, vp.w - 2, vp.h - 2, 7); c.clip();
+        c.save(); c.beginPath();
+        if (typeof c.roundRect === 'function') c.roundRect(vp.x + 1, vp.y + 1, vp.w - 2, vp.h - 2, 7);
+        else c.rect(vp.x + 1, vp.y + 1, vp.w - 2, vp.h - 2);
+        c.clip();
         c.translate(vp.x + vp.w / 2 - (bw * s) / 2 - 70 * s, vp.y + vp.h / 2 - (bh * s) / 2 - 70 * s);
         c.scale(s, s);
         pic.draw(c, eyeSg, 1600);
@@ -974,35 +1070,46 @@
       if (!src) { tx(c, pic?.err ? 'Image failed to load' : 'Loading image…', vp.x + vp.w / 2, vp.y + vp.h / 2, thumb ? 13 : 18, '#d6e4ea'); return }
       const pad = thumb ? 2 : 8, s = Math.min((vp.w - pad) / src.dw, (vp.h - pad) / src.dh);
       const w = src.dw * s, h = src.dh * s;
-      c.save(); c.beginPath(); c.roundRect(vp.x + 1, vp.y + 1, vp.w - 2, vp.h - 2, 7); c.clip();
+      c.save(); c.beginPath();
+      if (typeof c.roundRect === 'function') c.roundRect(vp.x + 1, vp.y + 1, vp.w - 2, vp.h - 2, 7);
+      else c.rect(vp.x + 1, vp.y + 1, vp.w - 2, vp.h - 2);
+      c.clip();
       c.drawImage(src.el, src.sx, src.sy, src.sw, src.sh, vp.x + (vp.w - w) / 2, vp.y + (vp.h - h) / 2, w, h);
       c.restore();
     }
 
-    function flatSg(W) { return Math.max(-.8, Math.min(.8, (mx / W - .5) * 1.2)) }
+    function flatSg(W) { return Math.max(-.8, Math.min(.8, (mx / Math.max(1, W) - .5) * 1.2)) }
 
     function frame(now) {
-      T = (now - t0) / 1000; const V = vps(); AUTO = (V[0].w / V[0].kx) / (V[0].h / V[0].ky);
-      if (activeGame()) { const dt = gameFrameTime ? (now - gameFrameTime) / 1000 : 0; activeGame().update(dt, now); gameFrameTime = now }
-      else gameFrameTime = 0;
-      motionX += (motionTargetX - motionX) * .12;
-      motionY += (motionTargetY - motionY) * .12;
-      const tg = aSel ? RAT[aSel] : AUTO; A += (tg - A) * .12; if (Math.abs(tg - A) < .002) A = tg;
-      const W = 900 * A, fv = V[0], kRef = Math.min(fv.w / fv.kx, fv.h / fv.ky) / 900;
-      PX = 1 / (fit(fv).k / DPR);
-      FS = Math.min(1, kRef / fit(fv).k);
-      if (mode == 0) activeSg = flatSg(W);
-      else if (mode >= 3) activeSg = -1;
-      buildUI(W);
-      hover = hit(activeSg);
+      try {
+        T = (now - t0) / 1000;
+        const V = vps();
+        AUTO = (V[0].w / V[0].kx) / Math.max(1, V[0].h / V[0].ky);
+        const game = activeGame();
+        if (game) { const dt = gameFrameTime ? (now - gameFrameTime) / 1000 : 0; game.update(dt, now); gameFrameTime = now }
+        else gameFrameTime = 0;
+        motionX += (motionTargetX - motionX) * .12;
+        motionY += (motionTargetY - motionY) * .12;
+        const tg = aSel ? RAT[aSel] : AUTO; A += (tg - A) * .12; if (Math.abs(tg - A) < .002) A = tg;
+        const W = stageW = 900 * A, fv = V[0], kRef = Math.min(fv.w / fv.kx, fv.h / fv.ky) / 900;
+        PX = 1 / (fit(fv).k / DPR);
+        FS = Math.min(1, kRef / fit(fv).k);
+        if (mode == 0) activeSg = flatSg(W);
+        else if (mode >= 3) activeSg = -1;
+        buildUI(W);
+        hover = hit(activeSg);
 
-      if (mode == 0) view(cx, V[0], activeSg);
-      else if (mode < 3) { view(cx, V[0], -1); view(cx, V[1], 1) }
-      else {
-        view(oa, V[0], -1); view(ob, V[0], 1);
-        tint(oa, mode == 3 ? (anaglyphSwap ? '#0ff' : '#f00') : '#f0f'); tint(ob, mode == 3 ? (anaglyphSwap ? '#f00' : '#0ff') : '#0f0');
-        cx.fillStyle = '#000'; cx.fillRect(0, 0, CW, CH);
-        cx.drawImage(OA, 0, 0); cx.globalCompositeOperation = 'lighter'; cx.drawImage(OB, 0, 0); cx.globalCompositeOperation = 'source-over';
+        if (mode == 0) view(cx, V[0], activeSg);
+        else if (mode < 3) { view(cx, V[0], -1); view(cx, V[1], 1) }
+        else {
+          view(oa, V[0], -1); view(ob, V[0], 1);
+          tint(oa, mode == 3 ? (anaglyphSwap ? '#0ff' : '#f00') : '#f0f'); tint(ob, mode == 3 ? (anaglyphSwap ? '#f00' : '#0ff') : '#0f0');
+          cx.fillStyle = '#000'; cx.fillRect(0, 0, CW, CH);
+          cx.drawImage(OA, 0, 0); cx.globalCompositeOperation = 'lighter'; cx.drawImage(OB, 0, 0); cx.globalCompositeOperation = 'source-over';
+        }
+        syncEmbeddedGameLayout();
+      } catch (err) {
+        showFatalError(err);
       }
       requestAnimationFrame(frame);
     }
@@ -1012,7 +1119,7 @@
       const v = V.find(v => px >= v.x && px < v.x + v.w && py >= v.y && py < v.y + v.h) || V[0], f = fit(v);
       mx = ((px - v.x) / v.kx - f.sx) / f.k;
       my = ((py - v.y) / v.ky - f.sy) / f.k;
-      activeSg = mode == 0 ? flatSg(900 * A) : (mode >= 3 ? -1 : v.sg);
+      activeSg = mode == 0 ? flatSg(stageW) : (mode >= 3 ? -1 : v.sg);
     }
 
     function setMode(k) {
@@ -1042,9 +1149,8 @@
       window.SpaceCockpit?.setPhoneTilt(tiltX, tiltY, true);
     }
 
-    // Remember settings between visits
     const SETTINGS_KEY = 'vrdesktop-settings';
-    let tiltPending = false; // saved tilt-on that still needs a tap so iOS can show its permission prompt
+    let tiltPending = false;
     function saveSettings() {
       try {
         const wi = pics.indexOf(wallpaperPic), wall = wi >= 0 && wi < BUILTIN_PICS ? wi : -1;
@@ -1059,9 +1165,7 @@
     function restoreTilt() {
       const O = window.DeviceOrientationEvent; if (!O) return;
       if (typeof O.requestPermission != 'function') { startMotion(); return }
-      // iOS: works without a tap only if permission is still remembered; otherwise re-enable on the first tap
       tiltPending = true;
-      O.requestPermission().then(p => { if (p == 'granted') startMotion() }).catch(() => { });
     }
     function loadSettings() {
       let st; try { st = JSON.parse(localStorage.getItem(SETTINGS_KEY)) } catch { }
@@ -1154,9 +1258,10 @@
         if (win == 'pictures') { picIdx = picPage * 6 + k; win = 'viewer' }
         if (win == 'games') {
           const g = GAMES[k];
-          if (g[2] == 'space-cockpit') { win = null; SpaceCockpit.enter() }
-          else if (g[2] == '3d-racer') { win = null; ThreeDRacer.enter() }
-          else if (g[2] == '3d-tower-maze') { win = null; TowerMaze.enter() }
+          if (g[2] == 'space-cockpit') { win = null; window.SpaceCockpit?.enter() }
+          else if (g[2] == '3d-racer') { win = null; window.ThreeDRacer?.enter() }
+          else if (g[2] == '3d-tower-maze') { win = null; window.TowerMaze?.enter() }
+          else if (g[2] && g[2].endsWith('.html')) { openEmbeddedGame(g[2]) }
           else g[2] ? open(yt(g[2]), '_blank') : toast(g[1]);
         }
       }
@@ -1168,20 +1273,21 @@
     addEventListener('dragover', e => e.preventDefault());
     addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer?.files?.length) loadLocalPicFiles(e.dataTransfer.files) });
     cv.addEventListener('pointerdown', e => {
-      place(e); buildUI(900 * A); const id = hit(activeSg);
-      if (activeGame()) {
-        const game = activeGame();
-        const W = 900 * A, OP = frameOpening(W);
-        if (mx >= OP.x && mx <= OP.x + OP.w && my >= OP.y && my <= OP.y + OP.h) { game.pointerDown(mx, my, W, OP, SEP, e.pointerId, e.pointerType); return }
+      place(e); buildUI(stageW); const id = hit(activeSg);
+      const game = activeGame();
+      if (game) {
+        const OP = frameOpening(stageW);
+        if (mx >= OP.x && mx <= OP.x + OP.w && my >= OP.y && my <= OP.y + OP.h) { game.pointerDown(mx, my, stageW, OP, SEP, e.pointerId, e.pointerType); return }
         if (!id || id[0] != 'm') return;
       }
       if (id == 'seek' || id == 'volume') { dragControl = id; updatePlayerControl(id) }
-      else if (id == 'motion') { } // handled on click: iOS only allows the motion permission prompt from a click/touchend gesture
+      else if (id == 'motion') { }
       else if (!id && win) act('x');
       else act(id);
     });
-    cv.addEventListener('click', e => { if (activeGame()) return; place(e); buildUI(900 * A); if (hit(activeSg) == 'motion') act('motion'); else if (tiltPending) togglePhoneMotion() });
+    cv.addEventListener('click', e => { if (activeGame()) return; place(e); buildUI(stageW); if (hit(activeSg) == 'motion') act('motion'); else if (tiltPending) togglePhoneMotion() });
     addEventListener('keydown', e => {
+      if (embeddedGameUrl && e.key == 'Escape') { closeEmbeddedGame(); e.preventDefault(); return }
       const game = activeGame();
       if (game && game.keyDown(e.key)) { e.preventDefault(); return }
       if (e.key == 'f' || e.key == 'F') fs();
