@@ -28,11 +28,9 @@
     canvas {
       display: block;
       position: fixed;
-      top: 0;
-      left: 0;
-      width: 100vw;
-      height: 100vh;
-      height: -webkit-fill-available;
+      inset: 0;
+      width: 100%;
+      height: 100%;
       cursor: none;
       touch-action: none
     }
@@ -70,18 +68,8 @@
       document.documentElement.style.background = 'linear-gradient(180deg, #7a5030, #35200f)';
       document.body.style.background = 'linear-gradient(180deg, #7a5030, #35200f)';
     }
-    let CW, CH, DPR, safeTopPx = 0, safeBottomPx = 0;
-    function updateSafeAreas() {
-      const probe = document.createElement('div');
-      probe.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);pointer-events:none;visibility:hidden';
-      document.body.appendChild(probe);
-      const cs = getComputedStyle(probe);
-      safeTopPx = parseFloat(cs.height) || 0;
-      safeBottomPx = parseFloat(cs.paddingBottom) || 0;
-      probe.remove();
-    }
+    let CW, CH, DPR;
     function resize() {
-      updateSafeAreas();
       DPR = Math.min(devicePixelRatio || 1, 2);
       const rect = cv.getBoundingClientRect();
       const w = rect.width || innerWidth;
@@ -90,7 +78,7 @@
       CH = cv.height = OA.height = OB.height = Math.max(1, (h * DPR) | 0);
     }
     addEventListener('resize', resize);
-    addEventListener('orientationchange', () => setTimeout(resize, 80));
+    addEventListener('orientationchange', () => { resize(); setTimeout(resize, 120); });
     addEventListener('load', resize);
     resize();
 
@@ -645,11 +633,9 @@
     function phoneLayout() { return Math.min(innerWidth, innerHeight) < 600 }
     function frameOpening(W) {
       const H = 900, phoneScreen = phoneLayout(), landscapeScreen = phoneScreen && innerWidth > innerHeight;
-      const topInset = phoneScreen && !landscapeScreen ? safeTopPx * PX : 0;
-      const bottomInset = phoneScreen && !landscapeScreen ? safeBottomPx * PX : 0;
       const side = Math.min(W * 0.25, landscapeScreen ? 130 * FS : 70 * FS);
-      const top = (phoneScreen && !landscapeScreen ? 125 * FS : 70 * FS) + topInset;
-      const bottom = (landscapeScreen ? 70 * FS : 95 * FS) + bottomInset;
+      const top = phoneScreen && !landscapeScreen ? 115 * FS : 70 * FS;
+      const bottom = landscapeScreen ? 70 * FS : 90 * FS;
       return { x: side, y: top, w: Math.max(20, W - 2 * side), h: Math.max(20, H - top - bottom) };
     }
     function compactLayout(W) { return W < 800 || phoneLayout() }
@@ -672,8 +658,7 @@
     function buildUI(W) {
       const u = [], P = (id, x, y, w, h, d = .5) => u.push({ id, x, y, w, h, d });
       const compact = compactLayout(W), phone = phoneLayout(), landscapePhone = phone && innerWidth > innerHeight;
-      const topInset = phone && !landscapePhone ? safeTopPx * PX : 0;
-      const iconTop = (compact ? 165 : 110) + topInset, iconX = compact ? 50 : 95;
+      const iconTop = compact ? 155 : 110, iconX = compact ? 50 : 95;
       ICONS.forEach((_, i) => {
         if (landscapePhone) P('i' + i, W * (i + .5) / ICONS.length - 52 * PX, 100 * PX, 104 * PX, 78 * PX, .75);
         else P('i' + i, iconX, iconTop + i * 120, 110, 105, .75);
@@ -739,7 +724,7 @@
             P('makewall', wx + 566, wy + 420, 170, 38, .9);
           }
         }
-        if (win == 'games') GAMES.forEach((_, k) => listCompact ? P('r' + k, wx + 16, wy + 70 + k * 92, ww - 32, 80, .9) : P('r' + k, wx + 30, wy + 80 + k * 92, 700, 80, .9));
+        if (win == 'games') GAMES.forEach((v, k) => listCompact ? P('r' + k, wx + 16, wy + 70 + k * 92, ww - 32, 80, .9) : P('r' + k, wx + 30, wy + 80 + k * 92, 700, 80, .9));
         if (win == 'player' && listCompact) {
           const left = wx + 24, contentW = ww - 48, y0 = wy + 62 + playerVideoH(ww) + 14, y1 = y0 + 60;
           P('play', left, y0, 54, 42, .9);
@@ -789,7 +774,6 @@
 
     function eye(c, sg, W) {
       const H = 900, OP = frameOpening(W), phone = phoneLayout(), landscapePhone = phone && innerWidth > innerHeight;
-      const topInset = phone && !landscapePhone ? safeTopPx * PX : 0;
       const cornerRadius = Math.max(1, Math.min(38 * FS, OP.w * .1, OP.h * .1));
       const screenPath = () => {
         c.beginPath();
@@ -838,7 +822,7 @@
       }
 
       c.save(); c.translate(uox(.8, sg), 0); c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 24 * FS; const d = new Date();
-      const timeY = phone ? topInset + 42 * PX : 105 * FS, dateY = phone ? topInset + 76 * PX : 180 * FS;
+      const timeY = phone ? 42 * PX : 105 * FS, dateY = phone ? 74 * PX : 180 * FS;
       tx3D(c, d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), W / 2, timeY, phone ? 44 * PX : 150 * FS, 300, W - 32);
       tx3D(c, d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }), W / 2, dateY, phone ? 15 * PX : 32 * FS, 400, W - 32);
       c.restore();
