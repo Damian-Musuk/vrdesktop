@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- saved from url=(0125)file:///private/var/folders/9q/3yy7vjgj49q5pwlf355x0xfh0000gp/T/0DE5D4A3-C77D-4C9F-BD60-0E1677EE178C/3d_tower_maze_v0.04.html -->
+<!-- saved from url=(0125)file:///private/var/folders/9q/3yy7vjgj49q5pwlf355x0xfh0000gp/T/1B42C1B2-8CC5-433B-BDBF-4AA2D2E8AFEB/3d_tower_maze_v0.05.html -->
 <html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
     
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -8,13 +8,13 @@
     <meta http-equiv="Expires" content="0">
     <title>3D Tower Maze</title>
     <!-- Tailwind CSS for sleek UI overlays -->
-    <script src="./3d_tower_maze_files/saved_resource"></script>
+    <script src="file:///private/var/folders/9q/3yy7vjgj49q5pwlf355x0xfh0000gp/T/1B42C1B2-8CC5-433B-BDBF-4AA2D2E8AFEB/3d_tower_maze_files/saved_resource"></script>
     <!-- Three.js r128 -->
-    <script src="./3d_tower_maze_files/three.min.js"></script>
+    <script src="file:///private/var/folders/9q/3yy7vjgj49q5pwlf355x0xfh0000gp/T/1B42C1B2-8CC5-433B-BDBF-4AA2D2E8AFEB/3d_tower_maze_files/three.min.js"></script>
     <!-- Google Fonts: Cinzel & Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com/">
     <link rel="preconnect" href="https://fonts.gstatic.com/" crossorigin="">
-    <link href="./3d_tower_maze_files/css2" rel="stylesheet">
+    <link href="file:///private/var/folders/9q/3yy7vjgj49q5pwlf355x0xfh0000gp/T/1B42C1B2-8CC5-433B-BDBF-4AA2D2E8AFEB/3d_tower_maze_files/css2" rel="stylesheet">
     <style>
         * {
             box-sizing: border-box;
@@ -222,7 +222,7 @@
         </div>
 
         <!-- Objective Toast / Banner -->
-        <div id="toast-banner" class="mx-auto glass-panel rounded-full px-5 py-2 text-xs sm:text-sm font-semibold text-amber-200 tracking-wide transition-opacity duration-300 opacity-0">Gather 3 Arcane Shards &amp; reach Battlement 3!</div>
+        <div id="toast-banner" class="mx-auto glass-panel rounded-2xl px-7 py-3.5 text-base sm:text-xl font-bold text-amber-100 tracking-wide text-center leading-snug shadow-2xl border border-amber-400/40 whitespace-pre-line transition-opacity duration-300 opacity-0">Gather 3 Arcane Shards &amp; reach Battlement 3!</div>
 
         <!-- Bottom Controls Bar (Virtual Joystick + Desktop Hint + Leap Button) -->
         <div id="bottom-controls-bar" class="flex items-end justify-between w-full gap-3">
@@ -276,11 +276,11 @@
             </h1>
             <div class="mb-3 flex items-center justify-center">
                 <span id="game-version" class="px-2.5 py-0.5 rounded-full bg-stone-900/80 border border-amber-500/30 text-[11px] font-mono font-semibold tracking-wider text-amber-300/90">
-                    v0.04
+                    v0.05
                 </span>
             </div>
             <p class="text-stone-300 text-sm sm:text-base mb-6 leading-relaxed">
-                Ascend the ancient castle keep. Traverse snow-dusted stone battlements and wrap-around exterior balconies, unlock <span class="text-cyan-300 font-semibold">Lift Doors</span> with matching keys, gather every <span class="text-amber-300 font-semibold">Arcane Shard</span>, and evade cursed gargoyles to ignite the Summit Crown Altar.
+                Ascend the ancient castle keep. Traverse snow-dusted stone battlements and wrap-around exterior balconies, unlock <span class="text-cyan-300 font-semibold">Lift Doors</span> with matching keys, gather every <span class="text-amber-300 font-semibold">Arcane Shard</span>, and evade giant dungeon bats to ignite the Summit Crown Altar.
             </p>
 
             <!-- Tower Height / Difficulty Selector -->
@@ -893,14 +893,14 @@
         };
 
         const FLOOR_DOOR_THEMES = [
-            { name: 'Red',     color: 0xb91c1c, emissive: 0x3b0707, roughness: 0.65, metalness: 0.15, mapOuter: '#991b1b', mapInner: '#f87171' }, // Floor 1: Red
-            { name: 'Blue',    color: 0x1d4ed8, emissive: 0x0c1e4a, roughness: 0.65, metalness: 0.15, mapOuter: '#1e40af', mapInner: '#60a5fa' }, // Floor 2: Blue
-            { name: 'Green',   color: 0x15803d, emissive: 0x062e16, roughness: 0.65, metalness: 0.15, mapOuter: '#166534', mapInner: '#4ade80' }, // Floor 3: Green
-            { name: 'Emerald', color: 0x059669, emissive: 0x043d2c, roughness: 0.30, metalness: 0.45, mapOuter: '#047857', mapInner: '#34d399' }, // Floor 4: Emerald
-            { name: 'Jade',    color: 0x2dd4bf, emissive: 0x0f4c45, roughness: 0.35, metalness: 0.30, mapOuter: '#0d9488', mapInner: '#99f6e4' }, // Floor 5: Jade
-            { name: 'Bronze',  color: 0xb45309, emissive: 0x381904, roughness: 0.35, metalness: 0.78, mapOuter: '#92400e', mapInner: '#f59e0b' }, // Floor 6: Bronze
-            { name: 'Silver',  color: 0xcbd5e1, emissive: 0x27303f, roughness: 0.24, metalness: 0.90, mapOuter: '#94a3b8', mapInner: '#f8fafc' }, // Floor 7: Silver
-            { name: 'Gold',    color: 0xfbbf24, emissive: 0x452b04, roughness: 0.22, metalness: 0.92, mapOuter: '#d97706', mapInner: '#fef08a' }  // Floor 8: Gold
+            { name: 'Red',       color: 0xdc2626, emissive: 0x450a0a, floorTint: 0xfca5a5, roughness: 0.55, metalness: 0.20, mapOuter: '#991b1b', mapInner: '#f87171' },
+            { name: 'Blue',      color: 0x2563eb, emissive: 0x0f2557, floorTint: 0x93c5fd, roughness: 0.55, metalness: 0.20, mapOuter: '#1e40af', mapInner: '#60a5fa' },
+            { name: 'Gold',      color: 0xeab308, emissive: 0x422006, floorTint: 0xfde047, roughness: 0.24, metalness: 0.85, mapOuter: '#a16207', mapInner: '#fef08a' },
+            { name: 'Purple',    color: 0x9333ea, emissive: 0x3b0764, floorTint: 0xd8b4fe, roughness: 0.45, metalness: 0.35, mapOuter: '#6b21a8', mapInner: '#c084fc' },
+            { name: 'Green',     color: 0x16a34a, emissive: 0x052e16, floorTint: 0x86efac, roughness: 0.50, metalness: 0.25, mapOuter: '#15803d', mapInner: '#4ade80' },
+            { name: 'Orange',    color: 0xea580c, emissive: 0x431407, floorTint: 0xfdba74, roughness: 0.50, metalness: 0.25, mapOuter: '#9a3412', mapInner: '#fb923c' },
+            { name: 'Pink',      color: 0xdb2777, emissive: 0x500724, floorTint: 0xf9a8d4, roughness: 0.45, metalness: 0.35, mapOuter: '#9d174d', mapInner: '#f472b6' },
+            { name: 'Silver',    color: 0xe2e8f0, emissive: 0x334155, floorTint: 0xf1f5f9, roughness: 0.24, metalness: 0.90, mapOuter: '#64748b', mapInner: '#ffffff' }
         ];
 
         const CONSTANTS = {
@@ -951,6 +951,7 @@
                 // Physics & Entities
                 this.wallColliders = []; // Oriented bounding boxes { cx, cz, cos, sin, halfW, halfD, minY, maxY }
                 this.gems = [];
+                this.activeFloorThemes = [...FLOOR_DOOR_THEMES];
                 this.floorKeys = [];
                 this.floorDoors = [];
                 this.centerLift = null;
@@ -1311,7 +1312,6 @@
                 this.hillMesh = new THREE.Mesh(hillGeo, hillMat);
                 this.hillMesh.position.y = -hillHeight / 2 - 0.55;
                 this.hillMesh.receiveShadow = true;
-                this.scene.add(this.hillGroup);
                 this.hillGroup.add(this.hillMesh);
 
                 // Lower grassy/snowy valley floor apron connecting the hill to the distant mountains
@@ -2238,6 +2238,13 @@
                     metalness: 0.04
                 });
 
+                // Randomize floor theme color order each time a map loads
+                this.activeFloorThemes = [...FLOOR_DOOR_THEMES];
+                for (let i = this.activeFloorThemes.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [this.activeFloorThemes[i], this.activeFloorThemes[j]] = [this.activeFloorThemes[j], this.activeFloorThemes[i]];
+                }
+
                 this.maze = new PolarTowerMaze(config.floors, config.rings, config.sectors);
                 this.totalGems = config.floors;
                 this.gemsCollected = 0;
@@ -2575,7 +2582,7 @@
                     runeRing.position.y = yBase + 2.2;
                     this.towerGroup.add(runeRing);
 
-                    const doorTheme = FLOOR_DOOR_THEMES[f % FLOOR_DOOR_THEMES.length];
+                    const doorTheme = this.activeFloorThemes[f % this.activeFloorThemes.length];
                     const upSideTheta = (f % 2 === 0) ? sideATheta : sideBTheta;
                     const doorConfigs = [
                         {
@@ -2587,7 +2594,7 @@
                         }
                     ];
                     if (f >= 1) {
-                        const prevDoorTheme = FLOOR_DOOR_THEMES[(f - 1) % FLOOR_DOOR_THEMES.length];
+                        const prevDoorTheme = this.activeFloorThemes[(f - 1) % this.activeFloorThemes.length];
                         const downSideTheta = (f % 2 === 0) ? sideBTheta : sideATheta;
                         doorConfigs.push({
                             theta: downSideTheta,
@@ -2738,8 +2745,15 @@
                     });
                     const ceilMat = new THREE.MeshStandardMaterial({ color: 0x291d18, roughness: 0.9 });
 
+                    const levelFloorMat = new THREE.MeshStandardMaterial({
+                        map: floorTex,
+                        color: doorTheme.floorTint,
+                        roughness: 0.76,
+                        metalness: 0.10
+                    });
+
                     const innerDeckGeo = new THREE.RingGeometry(CONSTANTS.INNER_RADIUS - 0.1, outerRadius, 64);
-                    const innerDeckMesh = new THREE.Mesh(innerDeckGeo, floorMat);
+                    const innerDeckMesh = new THREE.Mesh(innerDeckGeo, levelFloorMat);
                     innerDeckMesh.rotation.x = -Math.PI / 2;
                     innerDeckMesh.position.y = yBase;
                     innerDeckMesh.receiveShadow = true;
@@ -2769,7 +2783,7 @@
 
                         const ringThetaStart = -(thetaStart + dTheta);
                         const balcSecGeo = new THREE.RingGeometry(outerRadius, balconyOuterRadius + 0.25, segSubdivisions, 1, ringThetaStart, dTheta);
-                        const balcSecMesh = new THREE.Mesh(balcSecGeo, floorMat);
+                        const balcSecMesh = new THREE.Mesh(balcSecGeo, levelFloorMat);
                         balcSecMesh.rotation.x = -Math.PI / 2;
                         balcSecMesh.position.y = yBase;
                         balcSecMesh.receiveShadow = true;
@@ -3500,14 +3514,34 @@
                 }
             }
 
-            showToast(msg) {
+            showToast(msg, opts = {}) {
                 const toast = document.getElementById('toast-banner');
-                toast.textContent = msg;
+                toast.innerHTML = '';
+
+                if (opts.keyTheme) {
+                    const hex = `#${opts.keyTheme.color.toString(16).padStart(6, '0')}`;
+                    const glow = opts.keyTheme.mapInner || '#fde047';
+                    const iconWrap = document.createElement('span');
+                    iconWrap.className = 'inline-flex items-center justify-center align-middle mr-3';
+                    iconWrap.innerHTML = `
+                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" style="filter: drop-shadow(0 0 7px ${glow});">
+                            <circle cx="7.5" cy="12" r="4.5" fill="${hex}" fill-opacity="0.35" stroke="${glow}" stroke-width="2.4"/>
+                            <circle cx="7.5" cy="12" r="1.6" fill="${glow}"/>
+                            <path d="M12 12H21.5M17.5 12V16.5M21 12V15.5" stroke="${glow}" stroke-width="2.5" stroke-linecap="round"/>
+                        </svg>`;
+                    toast.appendChild(iconWrap);
+                }
+
+                const textSpan = document.createElement('span');
+                textSpan.className = 'align-middle';
+                textSpan.textContent = msg;
+                toast.appendChild(textSpan);
+
                 toast.style.opacity = '1';
                 clearTimeout(this.toastTimeout);
                 this.toastTimeout = setTimeout(() => {
                     toast.style.opacity = '0';
-                }, 2600);
+                }, opts.duration || 3400);
             }
 
             triggerDamageFlash() {
@@ -3757,7 +3791,7 @@
                             k.group.visible = false;
                             this.maze.floors[cf].keyCollected = true;
                             sfx.playKey();
-                            this.showToast(`You got the ${k.theme.name} Key!`);
+                            this.showToast(`You got the ${k.theme.name} Key!`, { keyTheme: k.theme });
                         }
                     }
                 }
@@ -3827,7 +3861,7 @@
                         } else if (d.promptCooldown <= 0) {
                             d.promptCooldown = 2.0;
                             sfx.playLocked();
-                            this.showToast(`You need the ${d.theme.name} Key!`);
+                            this.showToast(`You need the ${d.theme.name} Key!`, { keyTheme: d.theme });
                         }
                     }
                 }
@@ -3879,12 +3913,22 @@
                             sfx.playHit();
                             this.triggerDamageFlash();
                             this.player.invulnTimer = 1.6;
-                            const entry = this.maze.floors[cf].entryCell;
-                            const respawn = this.cellCenterWorld(cf, entry.r, entry.s, config.sectors);
+                            let wakeCell = this.maze.floors[cf].entryCell;
+                            for (let attempt = 0; attempt < 30; attempt++) {
+                                const rr = Math.floor(Math.random() * config.rings);
+                                const ss = Math.floor(Math.random() * config.sectors);
+                                const cand = this.cellCenterWorld(cf, rr, ss, config.sectors);
+                                if (Math.hypot(cand.x - hx, cand.z - hz) > CONSTANTS.RING_WIDTH * 1.6 &&
+                                    Math.hypot(cand.x - p.x, cand.z - p.z) > CONSTANTS.RING_WIDTH * 1.4) {
+                                    wakeCell = { r: rr, s: ss };
+                                    break;
+                                }
+                            }
+                            const respawn = this.cellCenterWorld(cf, wakeCell.r, wakeCell.s, config.sectors);
                             this.player.pos.set(respawn.x, cf * CONSTANTS.FLOOR_HEIGHT + 0.1, respawn.z);
                             this.player.vel.set(0, 0, 0);
                             this.triggerTransporterEffect(respawn.x, cf * CONSTANTS.FLOOR_HEIGHT + 0.05, respawn.z, 0xc084fc);
-                            this.showToast('Gargoyle Strike! Transported back to Floor Entry.');
+                            this.showToast('BAT ATTACK!!!\nYou wake dazed in another part of the maze', { duration: 4000 });
                         }
                     }
                 }
@@ -4101,7 +4145,7 @@
                 ctx.lineWidth = 2;
                 ctx.stroke();
 
-                const mapDoorTheme = FLOOR_DOOR_THEMES[cf % FLOOR_DOOR_THEMES.length];
+                const mapDoorTheme = this.activeFloorThemes[cf % this.activeFloorThemes.length];
                 const coreHex = `#${mapDoorTheme.color.toString(16).padStart(6, '0')}`;
                 const innerR = CONSTANTS.INNER_RADIUS * scale;
 
@@ -4156,7 +4200,7 @@
                 const mapUpTheta = (cf % 2 === 0) ? mapSideA : mapSideB;
                 drawMinimapDoorNotch(mapUpTheta, mapDoorTheme);
                 if (cf >= 1) {
-                    const prevMapDoorTheme = FLOOR_DOOR_THEMES[(cf - 1) % FLOOR_DOOR_THEMES.length];
+                    const prevMapDoorTheme = this.activeFloorThemes[(cf - 1) % this.activeFloorThemes.length];
                     const mapDownTheta = (cf % 2 === 0) ? mapSideB : mapSideA;
                     drawMinimapDoorNotch(mapDownTheta, prevMapDoorTheme);
                 }
@@ -4270,14 +4314,6 @@
                 ctx.fill();
 
                 ctx.restore();
-            }
-
-            formatTime(sec) {
-                const mins = Math.floor(sec / 60);
-                const rem = sec % 60;
-                const minsStr = String(mins).padStart(2, '0');
-                const secsStr = rem.toFixed(1).padStart(4, '0');
-                return `${minsStr}:${secsStr}`;
             }
 
             updateHUD() {
