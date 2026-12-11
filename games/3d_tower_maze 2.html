@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- saved from url=(0119)file:///private/var/folders/9q/3yy7vjgj49q5pwlf355x0xfh0000gp/T/4DFD9845-8082-4DCC-9C6F-D3FF4C5B0C64/3d_tower_maze.html -->
+<!-- saved from url=(0119)file:///private/var/folders/9q/3yy7vjgj49q5pwlf355x0xfh0000gp/T/99CE9516-7643-4146-BE26-77BA24E0CDD5/3d_tower_maze.html -->
 <html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
     
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -1206,7 +1206,7 @@
                 }
             }
 
-            buildCastleHill(balconyOuterRadius, wallMat, stoneTrimMat) {
+            buildCastleHill(balconyOuterRadius, wallMat, stoneTrimMat, entranceTheta = 0, floorMat = null) {
                 if (this.hillGroup) {
                     this.scene.remove(this.hillGroup);
                 }
@@ -1217,12 +1217,12 @@
                 const baseR = plateauR + 68.0;
                 const hillHeight = 26.0;
 
-                // Stone Foundation Plinth anchoring the tower cleanly into the hilltop
+                // Stone Foundation Plinth anchoring the tower cleanly into the hilltop (kept well below ground-floor y=0 to prevent Z-fighting)
                 const plinth = new THREE.Mesh(
                     new THREE.CylinderGeometry(balconyOuterRadius + 0.65, balconyOuterRadius + 1.45, 2.2, 48),
                     wallMat
                 );
-                plinth.position.y = -1.1;
+                plinth.position.y = -1.32;
                 plinth.receiveShadow = true;
                 this.hillGroup.add(plinth);
 
@@ -1231,7 +1231,7 @@
                     stoneTrimMat
                 );
                 plinthRing.rotation.x = Math.PI / 2;
-                plinthRing.position.y = -0.18;
+                plinthRing.position.y = -0.28;
                 this.hillGroup.add(plinthRing);
 
                 // Smooth organic hillside geometry with gentle radial undulations
@@ -1262,7 +1262,7 @@
                     metalness: 0.02
                 });
                 this.hillMesh = new THREE.Mesh(hillGeo, hillMat);
-                this.hillMesh.position.y = -hillHeight / 2 - 0.35;
+                this.hillMesh.position.y = -hillHeight / 2 - 0.55;
                 this.hillMesh.receiveShadow = true;
                 this.scene.add(this.hillGroup);
                 this.hillGroup.add(this.hillMesh);
@@ -1279,10 +1279,16 @@
                 this.hillApron.receiveShadow = true;
                 this.hillGroup.add(this.hillApron);
 
-                // Scatter Stylized Pine & Broadleaf Trees around the Hill Slopes
-                const treeCount = 26;
+                // Build Grand Stone Entrance Staircase & Winding Flagstone Pathway down the Hill
+                this.buildEntrancePathway(balconyOuterRadius, plateauR, baseR, hillHeight, entranceTheta, wallMat, stoneTrimMat, floorMat || hillMat);
+
+                // Scatter Stylized Pine & Broadleaf Trees around the Hill Slopes (keeping entrance path clear)
+                const treeCount = 28;
                 for (let i = 0; i < treeCount; i++) {
                     const baseAngle = (i / treeCount) * Math.PI * 2 + ((i * 1.618) % 1) * 0.24;
+                    let angToEntrance = Math.abs(baseAngle - entranceTheta) % (Math.PI * 2);
+                    if (angToEntrance > Math.PI) angToEntrance = Math.PI * 2 - angToEntrance;
+                    if (angToEntrance < 0.24) continue;
                     const slopeFrac = 0.14 + ((i * 0.37) % 0.68); // Distributed from upper shoulder down to lower slope
                     const treeR = plateauR + 1.8 + slopeFrac * (baseR - plateauR - 14.0);
                     const radialBump = 1 + (Math.sin(baseAngle * 4) * 0.055 + Math.cos(baseAngle * 7) * 0.03) * slopeFrac;
@@ -1343,6 +1349,151 @@
                 }
 
                 this.updateHillAtmosphere();
+            }
+
+            buildEntrancePathway(balconyOuterRadius, plateauR, baseR, hillHeight, entranceTheta, wallMat, stoneTrimMat, floorMat) {
+                const pathGroup = new THREE.Group();
+                const isSnow = (this.atmosphere === 'snow');
+                const snowCapMat = new THREE.MeshStandardMaterial({
+                    color: 0xf8fafc,
+                    roughness: 0.78,
+                    metalness: 0.04,
+                    polygonOffset: true,
+                    polygonOffsetFactor: -2,
+                    polygonOffsetUnits: -2
+                });
+
+                const getHillSurfaceY = (r, angle) => {
+                    if (r <= plateauR) return -0.55;
+                    const t = Math.min(1, (r - plateauR) / (baseR - plateauR));
+                    const undulation = (Math.sin(angle * 5) * 1.15 + Math.cos(angle * 3 + 0.7) * 0.95) * Math.sin(t * Math.PI);
+                    return -0.55 - t * hillHeight + undulation;
+                };
+
+                // 1. Stone Threshold Landing & Short Steps bridging the Balcony Entrance onto the Hilltop Plateau
+                const landingR = balconyOuterRadius + 1.45;
+                const landingW = 3.6;
+                const landingD = 2.6;
+                const landingMesh = new THREE.Mesh(
+                    new THREE.BoxGeometry(landingW, 0.75, landingD),
+                    floorMat
+                );
+                landingMesh.position.set(
+                    Math.cos(entranceTheta) * landingR,
+                    -0.38,
+                    Math.sin(entranceTheta) * landingR
+                );
+                landingMesh.rotation.y = -entranceTheta + Math.PI / 2;
+                landingMesh.receiveShadow = true;
+                landingMesh.castShadow = true;
+                pathGroup.add(landingMesh);
+
+                // Flanking Stone Cheek Walls & Lantern Bollards at the Castle Entrance Threshold
+                const cosE = Math.cos(entranceTheta);
+                const sinE = Math.sin(entranceTheta);
+                const perpX = -sinE;
+                const perpZ = cosE;
+                for (const side of [-1, 1]) {
+                    const bollardR = balconyOuterRadius + 1.25;
+                    const bx = cosE * bollardR + perpX * (side * (landingW * 0.5 + 0.25));
+                    const bz = sinE * bollardR + perpZ * (side * (landingW * 0.5 + 0.25));
+
+                    const bollard = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.35, 0.62), wallMat);
+                    bollard.position.set(bx, 0.45, bz);
+                    bollard.rotation.y = -entranceTheta + Math.PI / 2;
+                    bollard.castShadow = true;
+                    pathGroup.add(bollard);
+
+                    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.2, 0.74), stoneTrimMat);
+                    cap.position.set(bx, 1.2, bz);
+                    cap.rotation.y = -entranceTheta + Math.PI / 2;
+                    pathGroup.add(cap);
+
+                    const capSnow = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.08, 0.76), snowCapMat);
+                    capSnow.position.set(bx, 1.32, bz);
+                    capSnow.rotation.y = -entranceTheta + Math.PI / 2;
+                    capSnow.visible = isSnow;
+                    pathGroup.add(capSnow);
+                    this.snowOverlays.push(capSnow);
+                }
+
+                // 2. Winding Stone Steps & Flagstone Pathway descending the entire Hillside
+                const totalSteps = 52;
+                const startR = balconyOuterRadius + 2.6;
+                const endR = baseR - 2.0;
+
+                for (let i = 0; i < totalSteps; i++) {
+                    const frac = i / (totalSteps - 1);
+                    const r = startR + frac * (endR - startR);
+                    // Gentle S-curve meander down the slope
+                    const meander = Math.sin(frac * Math.PI * 2.2) * (0.11 * Math.sin(frac * Math.PI));
+                    const theta = entranceTheta + meander;
+
+                    const dFrac = 1 / (totalSteps - 1);
+                    const rNext = startR + Math.min(1, frac + dFrac) * (endR - startR);
+                    const meanderNext = Math.sin(Math.min(1, frac + dFrac) * Math.PI * 2.2) * (0.11 * Math.sin(Math.min(1, frac + dFrac) * Math.PI));
+                    const thetaNext = entranceTheta + meanderNext;
+
+                    const sx = Math.cos(theta) * r;
+                    const sz = Math.sin(theta) * r;
+                    const nx = Math.cos(thetaNext) * rNext;
+                    const nz = Math.sin(thetaNext) * rNext;
+
+                    const stepYaw = Math.atan2(nx - sx, nz - sz);
+                    const groundY = getHillSurfaceY(r, theta);
+
+                    // Upper third uses carved stone steps with low curb stones; lower slope widens into rustic flagstone pavers
+                    const isStairSection = frac < 0.48;
+                    const stepW = isStairSection ? (3.3 - frac * 0.6) : (2.9 + Math.sin(i * 1.7) * 0.35);
+                    const stepD = isStairSection ? 1.55 : 1.75;
+                    const stepH = isStairSection ? 0.62 : 0.38;
+
+                    const slabMat = (i % 3 === 0) ? stoneTrimMat : floorMat;
+                    const slab = new THREE.Mesh(
+                        new THREE.BoxGeometry(stepW, stepH, stepD),
+                        slabMat
+                    );
+                    slab.position.set(sx, groundY + (isStairSection ? 0.14 : 0.06), sz);
+                    slab.rotation.y = stepYaw + (isStairSection ? 0 : Math.sin(i * 2.3) * 0.08);
+                    slab.receiveShadow = true;
+                    slab.castShadow = isStairSection;
+                    pathGroup.add(slab);
+
+                    // Subtle snow dusting along step edges in Winter Snow mode
+                    if (i % 2 === 0) {
+                        const snowStrip = new THREE.Mesh(
+                            new THREE.BoxGeometry(stepW * 0.88, 0.06, stepD * 0.42),
+                            snowCapMat
+                        );
+                        snowStrip.position.set(sx, groundY + (isStairSection ? 0.46 : 0.26), sz);
+                        snowStrip.rotation.y = slab.rotation.y;
+                        snowStrip.visible = isSnow;
+                        pathGroup.add(snowStrip);
+                        this.snowOverlays.push(snowStrip);
+                    }
+
+                    // Low stone curb blocks along the upper staircase
+                    if (isStairSection && i % 2 === 0) {
+                        const sPerpX = Math.cos(stepYaw);
+                        const sPerpZ = -Math.sin(stepYaw);
+                        for (const side of [-1, 1]) {
+                            const curb = new THREE.Mesh(
+                                new THREE.BoxGeometry(0.36, 0.48, stepD * 1.25),
+                                wallMat
+                            );
+                            curb.position.set(
+                                sx + sPerpX * side * (stepW * 0.5 + 0.14),
+                                groundY + 0.38,
+                                sz + sPerpZ * side * (stepW * 0.5 + 0.14)
+                            );
+                            curb.rotation.y = stepYaw;
+                            curb.castShadow = true;
+                            pathGroup.add(curb);
+                        }
+                    }
+                }
+
+                this.hillGroup.add(pathGroup);
             }
 
             updateHillAtmosphere() {
@@ -1867,7 +2018,8 @@
                     metalness: 0.1
                 });
 
-                this.buildCastleHill(balconyOuterRadius, wallMat, stoneTrimMat);
+                const groundEntranceTheta = (this.maze.floors[0].archSector + 0.5) * dTheta;
+                this.buildCastleHill(balconyOuterRadius, wallMat, stoneTrimMat, groundEntranceTheta, floorMat);
 
                 const ironGrateMat = new THREE.MeshStandardMaterial({
                     color: 0x292524,
@@ -2292,7 +2444,10 @@
                         color: 0xf1f5f9,
                         roughness: 0.85,
                         transparent: true,
-                        opacity: 0.58
+                        opacity: 0.58,
+                        polygonOffset: true,
+                        polygonOffsetFactor: -2,
+                        polygonOffsetUnits: -2
                     });
                     const ceilMat = new THREE.MeshStandardMaterial({ color: 0x291d18, roughness: 0.9 });
 
