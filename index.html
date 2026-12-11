@@ -969,15 +969,20 @@
     }
 
     function fit(v) { const vw = v.w / v.kx, vh = v.h / v.ky; let sw, sh; if (vw / vh > A) { sh = vh; sw = vh * A } else { sw = vw; sh = vw / A } return { k: sh / 900, sx: (vw - sw) / 2, sy: (vh - sh) / 2 } }
+
+
     function view(c, v, sg) {
       c.save(); c.beginPath(); c.rect(v.x, v.y, v.w, v.h); c.clip();
       if (APPLE_WEB_APP) {
         const wood = c.createLinearGradient(0, v.y, 0, v.y + v.h);
         wood.addColorStop(0, '#7a5030'); wood.addColorStop(1, '#35200f'); c.fillStyle = wood;
-      } else c.fillStyle = '#000';
+      } else c.fillStyle = '#35200f';
       c.fillRect(v.x, v.y, v.w, v.h); const f = fit(v);
       c.translate(v.x + f.sx * v.kx, v.y + f.sy * v.ky); c.scale(f.k * v.kx, f.k * v.ky); eye(c, sg, 900 * A); c.restore()
     }
+
+
+
     function tint(c, col) { c.globalCompositeOperation = 'multiply'; c.fillStyle = col; c.fillRect(0, 0, CW, CH); c.globalCompositeOperation = 'source-over' }
 
     function hit(sg = activeSg) {
