@@ -1,12 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <title>3D Tower Maze v0.10</title>
+    <title>3D Tower Maze v0.13</title>
     <!-- Tailwind CSS from CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Three.js r128 from CDN -->
@@ -14,14 +15,18 @@
     <!-- Google Fonts: Cinzel & Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Inter:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
     <style>
         * {
             box-sizing: border-box;
             user-select: none;
             -webkit-user-select: none;
         }
-        body, html {
+
+        body,
+        html {
             margin: 0;
             padding: 0;
             width: 100%;
@@ -31,9 +36,11 @@
             font-family: 'Inter', sans-serif;
             color: #fef3c7;
         }
+
         .font-display {
             font-family: 'Cinzel', serif;
         }
+
         #game-canvas {
             display: block;
             width: 100%;
@@ -43,6 +50,7 @@
             left: 0;
             z-index: 1;
         }
+
         /* Fantasy Stone & Gold Glassmorphism panels */
         .glass-panel {
             background: rgba(24, 18, 32, 0.84);
@@ -51,37 +59,44 @@
             border: 1px solid rgba(245, 158, 11, 0.4);
             box-shadow: 0 8px 32px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(253, 230, 138, 0.2);
         }
+
         .btn-glow {
             background: linear-gradient(135deg, #d97706 0%, #92400e 100%);
             border: 1px solid rgba(253, 224, 71, 0.55);
             box-shadow: 0 4px 18px rgba(217, 119, 6, 0.45), inset 0 1px 0 rgba(254, 243, 199, 0.4);
             transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
         }
+
         .btn-glow:hover {
             transform: translateY(-2px);
             box-shadow: 0 6px 24px rgba(245, 158, 11, 0.7), inset 0 1px 0 rgba(254, 243, 199, 0.5);
             filter: brightness(1.12);
         }
+
         .btn-glow:active {
             transform: translateY(1px);
         }
+
         .tower-view-active {
             background: linear-gradient(135deg, rgba(217, 119, 6, 0.9) 0%, rgba(146, 64, 14, 0.92) 100%) !important;
             border-color: #fde047 !important;
             color: #fffbeb !important;
             box-shadow: 0 0 18px rgba(245, 158, 11, 0.65), inset 0 1px 0 rgba(254, 243, 199, 0.5) !important;
         }
+
         .diff-btn {
             background: rgba(34, 27, 46, 0.75);
             border: 1px solid rgba(180, 145, 95, 0.25);
             transition: all 0.2s ease;
         }
+
         .diff-btn.active {
             background: rgba(217, 119, 6, 0.28);
             border-color: #fbbf24;
             box-shadow: 0 0 16px rgba(245, 158, 11, 0.4);
             color: #fffbeb;
         }
+
         /* Minimap styling */
         #minimap-container {
             border-radius: 50%;
@@ -90,6 +105,7 @@
             box-shadow: 0 0 20px rgba(217, 119, 6, 0.3), inset 0 0 14px rgba(0, 0, 0, 0.85);
             background: radial-gradient(circle, rgba(36, 28, 44, 0.92) 0%, rgba(16, 12, 22, 0.96) 100%);
         }
+
         /* Damage flash overlay */
         #damage-flash {
             pointer-events: none;
@@ -97,10 +113,12 @@
             opacity: 0;
             transition: opacity 0.15s ease-out;
         }
+
         /* Touch joystick */
         #touch-joystick {
             touch-action: none;
         }
+
         /* Princess & Hero Dialogue Boxes */
         .dialogue-box-pink {
             background: linear-gradient(135deg, rgba(131, 24, 67, 0.94) 0%, rgba(190, 24, 93, 0.92) 100%);
@@ -108,21 +126,78 @@
             box-shadow: 0 10px 30px rgba(190, 24, 93, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.35);
             color: #fdf2f8;
         }
+
         .dialogue-box-blue {
             background: linear-gradient(135deg, rgba(30, 58, 138, 0.94) 0%, rgba(29, 78, 216, 0.92) 100%);
             border: 2px solid rgba(147, 197, 253, 0.85);
             box-shadow: 0 10px 30px rgba(29, 78, 216, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.35);
             color: #eff6ff;
         }
+
         @keyframes spin-slow {
-            from { transform: rotate(0deg); }
-            to { transform: rotate(360deg); }
+            from {
+                transform: rotate(0deg);
+            }
+
+            to {
+                transform: rotate(360deg);
+            }
         }
+
         .animate-spin-once {
             animation: spin-slow 0.65s cubic-bezier(0.4, 0, 0.2, 1) infinite;
         }
     </style>
+
+    <style>
+        .victory-crown {
+            font-size: 3.6rem;
+            line-height: 1;
+            margin: 0 auto 0.55rem;
+            filter: drop-shadow(0 0 18px rgba(251, 191, 36, .8));
+            animation: crownFloat 1.8s ease-in-out infinite;
+        }
+
+        .victory-title {
+            letter-spacing: .08em;
+            text-shadow: 0 0 22px rgba(251, 191, 36, .45);
+            animation: victoryGlow 1.6s ease-in-out infinite alternate;
+        }
+
+        .victory-subtitle {
+            color: #fde68a;
+            font-weight: 900;
+            letter-spacing: .28em;
+            font-size: .72rem;
+            margin: 0 0 1.2rem;
+            text-shadow: 0 0 12px rgba(251, 191, 36, .6);
+        }
+
+        @keyframes crownFloat {
+
+            0%,
+            100% {
+                transform: translateY(0) rotate(-4deg) scale(1);
+            }
+
+            50% {
+                transform: translateY(-9px) rotate(4deg) scale(1.08);
+            }
+        }
+
+        @keyframes victoryGlow {
+            from {
+                filter: drop-shadow(0 0 5px rgba(251, 191, 36, .35));
+            }
+
+            to {
+                filter: drop-shadow(0 0 19px rgba(251, 191, 36, .9));
+            }
+        }
+    </style>
+
 </head>
+
 <body>
 
     <!-- 3D WebGL Canvas -->
@@ -132,7 +207,8 @@
     <div id="damage-flash" class="fixed inset-0 z-10"></div>
 
     <!-- HUD Overlay (Visible during gameplay) -->
-    <div id="hud-overlay" class="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-4 sm:p-6 hidden">
+    <div id="hud-overlay"
+        class="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-4 sm:p-6 hidden">
         <!-- Top Bar -->
         <div class="flex items-start justify-between gap-2 sm:gap-4">
             <!-- Left Column: Stats Panel + Camera View Switcher (1st / 3rd / Tower) -->
@@ -142,32 +218,44 @@
                     <div>
                         <div class="text-[10px] uppercase tracking-wider text-amber-400 font-semibold">Battlement</div>
                         <div class="font-display text-lg sm:text-xl font-bold text-amber-50 leading-tight">
-                            <span id="hud-floor">1</span><span id="hud-max-floors-wrap" class="text-stone-400 text-sm"> / <span id="hud-max-floors">3</span></span>
+                            <span id="hud-floor">1</span><span id="hud-max-floors-wrap" class="text-stone-400 text-sm">
+                                / <span id="hud-max-floors">3</span></span>
                         </div>
                     </div>
                     <div class="w-full h-px bg-amber-900/70"></div>
                     <div>
-                        <div class="text-[10px] uppercase tracking-wider text-cyan-300 font-semibold">Arcane Shards</div>
-                        <div class="font-display text-lg sm:text-xl font-bold text-cyan-200 flex items-center gap-1.5 leading-tight">
-                            <svg class="w-4 h-4 text-cyan-300" fill="currentColor" viewBox="0 0 20 20"><path d="M10 2l6 6-6 10-6-10 6-6z"></path></svg>
-                            <span id="hud-gems">0</span><span class="text-stone-400 text-sm"> / <span id="hud-max-gems">3</span></span>
+                        <div class="text-[10px] uppercase tracking-wider text-cyan-300 font-semibold">Arcane Shards
+                        </div>
+                        <div
+                            class="font-display text-lg sm:text-xl font-bold text-cyan-200 flex items-center gap-1.5 leading-tight">
+                            <svg class="w-4 h-4 text-cyan-300" fill="currentColor" viewBox="0 0 20 20">
+                                <path d="M10 2l6 6-6 10-6-10 6-6z"></path>
+                            </svg>
+                            <span id="hud-gems">0</span><span class="text-stone-400 text-sm"> / <span
+                                    id="hud-max-gems">3</span></span>
                         </div>
                     </div>
                 </div>
 
                 <!-- Camera Mode Buttons: 1st, 3rd, Tower View (C cycles all three) -->
                 <div class="flex items-center gap-1.5">
-                    <button id="btn-cam-first" title="First-Person View (C to cycle)" class="glass-panel hover:bg-stone-800/90 text-amber-200 px-2.5 py-2 rounded-xl transition flex items-center justify-center cursor-pointer tower-view-active">
+                    <button id="btn-cam-first" title="First-Person View (C to cycle)"
+                        class="glass-panel hover:bg-stone-800/90 text-amber-200 px-2.5 py-2 rounded-xl transition flex items-center justify-center cursor-pointer tower-view-active">
                         <span class="font-display text-xs font-bold tracking-wider">1st</span>
                     </button>
-                    <button id="btn-cam-third" title="Third-Person Orbit View (C to cycle)" class="glass-panel hover:bg-stone-800/90 text-amber-200 px-2.5 py-2 rounded-xl transition flex items-center justify-center cursor-pointer">
+                    <button id="btn-cam-third" title="Third-Person Orbit View (C to cycle)"
+                        class="glass-panel hover:bg-stone-800/90 text-amber-200 px-2.5 py-2 rounded-xl transition flex items-center justify-center cursor-pointer">
                         <span class="font-display text-xs font-bold tracking-wider">3rd</span>
                     </button>
-                    <button id="btn-tower-view" title="Exterior Tower View (T or C to cycle)" class="glass-panel hover:bg-stone-800/90 text-amber-200 px-2.5 py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer">
-                        <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 21h16M6 21V9l-1-2V4h3v2h2V4h4v2h2V4h3v3l-1 2v12M10 21v-5a2 2 0 114 0v5"></path>
+                    <button id="btn-tower-view" title="Exterior Tower View (T or C to cycle)"
+                        class="glass-panel hover:bg-stone-800/90 text-amber-200 px-2.5 py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer">
+                        <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2"
+                            viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M4 21h16M6 21V9l-1-2V4h3v2h2V4h4v2h2V4h3v3l-1 2v12M10 21v-5a2 2 0 114 0v5"></path>
                         </svg>
-                        <span class="font-display text-xs font-bold tracking-wider uppercase hidden sm:inline">Tower</span>
+                        <span
+                            class="font-display text-xs font-bold tracking-wider uppercase hidden sm:inline">Tower</span>
                     </button>
                 </div>
             </div>
@@ -181,64 +269,101 @@
 
                 <!-- Compact Quick Action Buttons Below Minimap -->
                 <div class="flex items-center gap-1.5">
-                    <button id="btn-pause" title="Pause (Esc / P)" class="glass-panel hover:bg-stone-800/90 text-amber-200 p-2 rounded-xl transition flex items-center justify-center cursor-pointer">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    <button id="btn-pause" title="Pause (Esc / P)"
+                        class="glass-panel hover:bg-stone-800/90 text-amber-200 p-2 rounded-xl transition flex items-center justify-center cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
                     </button>
-                    <button id="btn-mute" title="Toggle Audio (M)" class="glass-panel hover:bg-stone-800/90 text-amber-200 p-2 rounded-xl transition flex items-center justify-center cursor-pointer">
-                        <svg id="icon-sound-on" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path></svg>
-                        <svg id="icon-sound-off" class="w-4 h-4 hidden text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"></path></svg>
+                    <button id="btn-mute" title="Toggle Audio (M)"
+                        class="glass-panel hover:bg-stone-800/90 text-amber-200 p-2 rounded-xl transition flex items-center justify-center cursor-pointer">
+                        <svg id="icon-sound-on" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"
+                            viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z">
+                            </path>
+                        </svg>
+                        <svg id="icon-sound-off" class="w-4 h-4 hidden text-rose-400" fill="none" stroke="currentColor"
+                            stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2">
+                            </path>
+                        </svg>
                     </button>
-                    <button id="btn-hud-menu" title="Exit to Title Screen" class="glass-panel hover:bg-rose-950/80 text-rose-300 p-2 rounded-xl transition flex items-center justify-center cursor-pointer">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+                    <button id="btn-hud-menu" title="Exit to Title Screen"
+                        class="glass-panel hover:bg-rose-950/80 text-rose-300 p-2 rounded-xl transition flex items-center justify-center cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1">
+                            </path>
+                        </svg>
                     </button>
                 </div>
             </div>
         </div>
 
         <!-- Right-Hand Debug Panel -->
-        <div id="debug-wrapper" class="fixed right-4 sm:right-6 top-48 sm:top-52 z-20 pointer-events-auto flex flex-col items-end gap-2 hidden">
-            <button id="btn-toggle-debug" class="glass-panel hover:bg-stone-800/90 text-amber-300 px-3 py-1.5 rounded-xl text-xs font-display font-bold tracking-wider uppercase flex items-center gap-1.5 transition cursor-pointer">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+        <div id="debug-wrapper"
+            class="fixed right-4 sm:right-6 top-48 sm:top-52 z-20 pointer-events-auto flex flex-col items-end gap-2 hidden">
+            <button id="btn-toggle-debug"
+                class="glass-panel hover:bg-stone-800/90 text-amber-300 px-3 py-1.5 rounded-xl text-xs font-display font-bold tracking-wider uppercase flex items-center gap-1.5 transition cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z">
+                    </path>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                </svg>
                 <span>Debug</span>
             </button>
 
-            <div id="debug-panel" class="glass-panel rounded-2xl p-3.5 w-52 flex flex-col gap-3 hidden max-h-[65vh] overflow-y-auto">
+            <div id="debug-panel"
+                class="glass-panel rounded-2xl p-3.5 w-52 flex flex-col gap-3 hidden max-h-[65vh] overflow-y-auto">
                 <div>
-                    <div class="text-[10px] uppercase tracking-wider text-amber-400 font-semibold mb-1">Current Segment</div>
-                    <div class="bg-stone-900/90 border border-amber-500/40 rounded-xl px-3 py-1.5 font-display text-sm font-bold text-amber-200 flex items-center justify-between">
+                    <div class="text-[10px] uppercase tracking-wider text-amber-400 font-semibold mb-1">Current Segment
+                    </div>
+                    <div
+                        class="bg-stone-900/90 border border-amber-500/40 rounded-xl px-3 py-1.5 font-display text-sm font-bold text-amber-200 flex items-center justify-between">
                         <span>Segment</span>
-                        <span><span id="debug-segment">2</span> <span class="text-stone-400 text-xs">/ <span id="debug-max-segments">12</span></span></span>
+                        <span><span id="debug-segment">2</span> <span class="text-stone-400 text-xs">/ <span
+                                    id="debug-max-segments">12</span></span></span>
                     </div>
                 </div>
 
                 <div>
-                    <div class="text-[10px] uppercase tracking-wider text-amber-400 font-semibold mb-1.5">Phase 3 Triggers</div>
-                    <button id="btn-debug-activate-altar" class="w-full py-2 px-3 rounded-xl bg-amber-950/80 hover:bg-amber-800/70 border border-amber-400/50 text-xs font-semibold text-amber-200 flex items-center justify-center gap-1.5 transition cursor-pointer">
+                    <div class="text-[10px] uppercase tracking-wider text-amber-400 font-semibold mb-1.5">Phase 3
+                        Triggers</div>
+                    <button id="btn-debug-activate-altar"
+                        class="w-full py-2 px-3 rounded-xl bg-amber-950/80 hover:bg-amber-800/70 border border-amber-400/50 text-xs font-semibold text-amber-200 flex items-center justify-center gap-1.5 transition cursor-pointer">
                         <span>✨</span>
                         <span id="debug-altar-label">Activate Altar</span>
                     </button>
                 </div>
 
                 <div>
-                    <div class="text-[10px] uppercase tracking-wider text-amber-400 font-semibold mb-1.5">Atmosphere</div>
-                    <button id="btn-day-night" class="w-full py-2 px-3 rounded-xl bg-stone-900/90 hover:bg-stone-800 border border-amber-500/40 text-xs font-semibold text-amber-200 flex items-center justify-center gap-2 transition cursor-pointer">
+                    <div class="text-[10px] uppercase tracking-wider text-amber-400 font-semibold mb-1.5">Atmosphere
+                    </div>
+                    <button id="btn-day-night"
+                        class="w-full py-2 px-3 rounded-xl bg-stone-900/90 hover:bg-stone-800 border border-amber-500/40 text-xs font-semibold text-amber-200 flex items-center justify-center gap-2 transition cursor-pointer">
                         <span id="day-night-icon">❄️</span>
                         <span id="day-night-label">Switch to Snow</span>
                     </button>
                 </div>
 
                 <div>
-                    <div class="text-[10px] uppercase tracking-wider text-amber-400 font-semibold mb-1.5">Jump to Battlement</div>
+                    <div class="text-[10px] uppercase tracking-wider text-amber-400 font-semibold mb-1.5">Jump to
+                        Battlement</div>
                     <div id="debug-floor-buttons" class="grid grid-cols-3 gap-1.5"></div>
                 </div>
 
                 <div class="pt-1 border-t border-amber-900/50 flex flex-col gap-1.5">
-                    <button id="btn-debug-save" class="w-full py-2 px-3 rounded-xl bg-emerald-950/75 hover:bg-emerald-900/80 border border-emerald-500/40 text-xs font-semibold text-emerald-200 flex items-center justify-center gap-1.5 transition cursor-pointer">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
-                        <span>Save tm10.html</span>
-                    </button>
-                    <button id="btn-debug-menu" class="w-full py-2 px-3 rounded-xl bg-rose-950/70 hover:bg-rose-900/80 border border-rose-500/40 text-xs font-semibold text-rose-200 flex items-center justify-center gap-1.5 transition cursor-pointer">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+                    <button id="btn-debug-menu"
+                        class="w-full py-2 px-3 rounded-xl bg-rose-950/70 hover:bg-rose-900/80 border border-rose-500/40 text-xs font-semibold text-rose-200 flex items-center justify-center gap-1.5 transition cursor-pointer">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1">
+                            </path>
+                        </svg>
                         <span>Exit to Title Screen</span>
                     </button>
                 </div>
@@ -246,92 +371,123 @@
         </div>
 
         <!-- Objective Toast / Banner -->
-        <div id="toast-banner" class="mx-auto glass-panel rounded-full px-5 py-2 text-xs sm:text-sm font-semibold text-amber-200 tracking-wide transition-opacity duration-300 opacity-0 text-center max-w-[90vw]">Gather 3 Arcane Shards &amp; reach Battlement 3!</div>
+        <div id="toast-banner"
+            class="mx-auto glass-panel rounded-full px-5 py-2 text-xs sm:text-sm font-semibold text-amber-200 tracking-wide transition-opacity duration-300 opacity-0 text-center max-w-[90vw]">
+            Gather 3 Arcane Shards &amp; reach Battlement 3!</div>
 
         <!-- Princess / Hero Dialogue Box Overlay -->
-        <div id="dialogue-overlay" class="mx-auto pointer-events-none transition-all duration-300 opacity-0 transform translate-y-2 max-w-[92vw] sm:max-w-md">
+        <div id="dialogue-overlay"
+            class="mx-auto pointer-events-none transition-all duration-300 opacity-0 transform translate-y-2 max-w-[92vw] sm:max-w-md">
             <div id="dialogue-box" class="dialogue-box-pink rounded-2xl px-5 py-3.5 text-center">
-                <div id="dialogue-speaker" class="text-[10px] font-display font-bold uppercase tracking-widest opacity-85 mb-1">Princess Aurelia</div>
-                <div id="dialogue-text" class="text-sm sm:text-base font-semibold leading-snug">My hero, have you come to rescue me</div>
+                <div id="dialogue-speaker"
+                    class="text-[10px] font-display font-bold uppercase tracking-widest opacity-85 mb-1">Princess
+                    Aurelia</div>
+                <div id="dialogue-text" class="text-sm sm:text-base font-semibold leading-snug">My hero, have you come
+                    to rescue me</div>
             </div>
         </div>
 
         <!-- Bottom Controls Bar (Virtual Joystick + Desktop Hint + Leap Button) -->
         <div id="bottom-controls-bar" class="flex items-end justify-between w-full gap-3">
             <!-- Bottom-Left Virtual Joystick -->
-            <div id="touch-joystick" class="pointer-events-auto w-28 h-28 sm:w-32 sm:h-32 rounded-full glass-panel relative flex items-center justify-center opacity-90 flex-shrink-0 cursor-grab active:cursor-grabbing">
+            <div id="touch-joystick"
+                class="pointer-events-auto w-28 h-28 sm:w-32 sm:h-32 rounded-full glass-panel relative flex items-center justify-center opacity-90 flex-shrink-0 cursor-grab active:cursor-grabbing">
                 <div class="absolute inset-3 rounded-full border border-amber-400/20 pointer-events-none"></div>
                 <div class="absolute top-2 w-1.5 h-1.5 rounded-full bg-amber-300/40 pointer-events-none"></div>
                 <div class="absolute bottom-2 w-1.5 h-1.5 rounded-full bg-amber-300/40 pointer-events-none"></div>
                 <div class="absolute left-2 w-1.5 h-1.5 rounded-full bg-amber-300/40 pointer-events-none"></div>
                 <div class="absolute right-2 w-1.5 h-1.5 rounded-full bg-amber-300/40 pointer-events-none"></div>
-                <div id="joystick-knob" class="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-gradient-to-br from-amber-300 to-amber-500 border border-amber-100/70 shadow-lg shadow-amber-500/30 pointer-events-none transform translate-x-0 translate-y-0 transition-transform duration-75 ease-out"></div>
+                <div id="joystick-knob"
+                    class="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-gradient-to-br from-amber-300 to-amber-500 border border-amber-100/70 shadow-lg shadow-amber-500/30 pointer-events-none transform translate-x-0 translate-y-0 transition-transform duration-75 ease-out">
+                </div>
             </div>
 
             <!-- Desktop Controls Pill -->
-            <div class="hidden md:flex mx-auto glass-panel rounded-full px-5 py-2 text-xs text-amber-100/90 items-center gap-4">
-                <span><kbd class="bg-stone-900 px-1.5 py-0.5 rounded text-amber-300 border border-amber-700/60">WASD</kbd> / <kbd class="bg-stone-900 px-1.5 py-0.5 rounded text-amber-300 border border-amber-700/60">Arrows</kbd> Move</span>
-                <span><kbd class="bg-stone-900 px-1.5 py-0.5 rounded text-amber-300 border border-amber-700/60">Space</kbd> Leap</span>
-                <span><kbd class="bg-stone-900 px-1.5 py-0.5 rounded text-amber-300 border border-amber-700/60">Drag / Wheel</kbd> Orbit &amp; Zoom</span>
-                <span><kbd class="bg-stone-900 px-1.5 py-0.5 rounded text-amber-300 border border-amber-700/60">C</kbd> Camera</span>
-                <span><kbd class="bg-stone-900 px-1.5 py-0.5 rounded text-amber-300 border border-amber-700/60">T</kbd> Tower View</span>
+            <div
+                class="hidden md:flex mx-auto glass-panel rounded-full px-5 py-2 text-xs text-amber-100/90 items-center gap-4">
+                <span><kbd
+                        class="bg-stone-900 px-1.5 py-0.5 rounded text-amber-300 border border-amber-700/60">WASD</kbd>
+                    / <kbd
+                        class="bg-stone-900 px-1.5 py-0.5 rounded text-amber-300 border border-amber-700/60">Arrows</kbd>
+                    Move</span>
+                <span><kbd
+                        class="bg-stone-900 px-1.5 py-0.5 rounded text-amber-300 border border-amber-700/60">Space</kbd>
+                    Leap</span>
+                <span><kbd class="bg-stone-900 px-1.5 py-0.5 rounded text-amber-300 border border-amber-700/60">Drag /
+                        Wheel</kbd> Orbit &amp; Zoom</span>
+                <span><kbd class="bg-stone-900 px-1.5 py-0.5 rounded text-amber-300 border border-amber-700/60">C</kbd>
+                    Camera</span>
+                <span><kbd class="bg-stone-900 px-1.5 py-0.5 rounded text-amber-300 border border-amber-700/60">T</kbd>
+                    Tower View</span>
             </div>
 
             <!-- Touch / Tablet Leap Button -->
-            <button id="btn-mobile-jump" class="pointer-events-auto w-20 h-20 sm:w-24 sm:h-24 rounded-full btn-glow font-display font-bold text-sm sm:text-base text-amber-50 shadow-xl flex items-center justify-center active:scale-95 flex-shrink-0 cursor-pointer">
+            <button id="btn-mobile-jump"
+                class="pointer-events-auto w-20 h-20 sm:w-24 sm:h-24 rounded-full btn-glow font-display font-bold text-sm sm:text-base text-amber-50 shadow-xl flex items-center justify-center active:scale-95 flex-shrink-0 cursor-pointer">
                 LEAP
             </button>
         </div>
     </div>
 
     <!-- Start Screen Overlay -->
-    <div id="start-screen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-stone-950/55 backdrop-blur-sm">
+    <div id="start-screen"
+        class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-stone-950/55 backdrop-blur-sm">
         <div class="glass-panel max-w-lg w-full rounded-3xl p-6 sm:p-8 text-center relative overflow-hidden">
             <!-- Top Row: Save Button + Header Badge + Latest Version Refresh Button -->
             <div class="flex items-center justify-between gap-2 mb-3">
-                <button id="btn-save-tm09" title="Download Game File as tm10.html" aria-label="Download Game File as tm10.html" class="px-3 py-1.5 rounded-xl bg-stone-900/90 hover:bg-emerald-600/30 border border-emerald-400/40 text-emerald-200 hover:text-emerald-50 text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 cursor-pointer flex-shrink-0 shadow-md">
-                    <svg class="w-3.5 h-3.5 text-emerald-300" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
-                    </svg>
-                    <span>Save tm10</span>
-                </button>
-                <div class="inline-block px-3.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-semibold tracking-widest uppercase mx-auto">
+                <div
+                    class="inline-block px-3.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-semibold tracking-widest uppercase mx-auto">
                     Enchanted Keep Labyrinth
                 </div>
-                <button id="btn-refresh-latest" title="Refresh / Grab Latest Version" aria-label="Refresh / Grab Latest Version" class="px-3 py-1.5 rounded-xl bg-stone-900/90 hover:bg-amber-600/30 border border-amber-400/40 text-amber-200 hover:text-amber-50 text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 cursor-pointer flex-shrink-0 shadow-md">
-                    <svg id="icon-refresh-latest" class="w-3.5 h-3.5 text-amber-300" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                <button id="btn-refresh-latest" title="Refresh / Grab Latest Version"
+                    aria-label="Refresh / Grab Latest Version"
+                    class="px-3 py-1.5 rounded-xl bg-stone-900/90 hover:bg-amber-600/30 border border-amber-400/40 text-amber-200 hover:text-amber-50 text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 cursor-pointer flex-shrink-0 shadow-md">
+                    <svg id="icon-refresh-latest" class="w-3.5 h-3.5 text-amber-300" fill="none" stroke="currentColor"
+                        stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15">
+                        </path>
                     </svg>
                     <span id="label-refresh-latest">Refresh</span>
                 </button>
             </div>
 
-            <h1 class="font-display text-3xl sm:text-5xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-300 to-amber-500 mb-1">
+            <h1
+                class="font-display text-3xl sm:text-5xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-300 to-amber-500 mb-1">
                 3D TOWER MAZE
             </h1>
             <div class="mb-3 flex items-center justify-center gap-2">
-                <span id="game-version" class="px-2.5 py-0.5 rounded-full bg-stone-900/80 border border-amber-500/30 text-[11px] font-mono font-semibold tracking-wider text-amber-300/90">
-                    v0.10
+                <span id="game-version"
+                    class="px-2.5 py-0.5 rounded-full bg-stone-900/80 border border-amber-500/30 text-[11px] font-mono font-semibold tracking-wider text-amber-300/90">
+                    v0.11
                 </span>
             </div>
             <p class="text-stone-300 text-sm sm:text-base mb-6 leading-relaxed">
-                Ascend the ancient castle keep. Evade wall-phasing <span class="text-purple-300 font-semibold">Zap Bats</span>, unlock <span class="text-cyan-300 font-semibold">Lift Doors</span>, gather every <span class="text-amber-300 font-semibold">Arcane Shard</span> to ignite the Crown Altar, and rescue the Princess in the <span class="text-yellow-300 font-semibold">Top Tower Chamber</span>.
+                Ascend the ancient castle keep. Evade wall-phasing <span class="text-purple-300 font-semibold">Zap
+                    Bats</span>, unlock <span class="text-cyan-300 font-semibold">Lift Doors</span>, gather every <span
+                    class="text-amber-300 font-semibold">Arcane Shard</span> to ignite the Crown Altar, and rescue the
+                Princess in the <span class="text-yellow-300 font-semibold">Top Tower Chamber</span>.
             </p>
 
             <!-- Tower Height / Difficulty Selector -->
             <div class="mb-5 text-left">
-                <label class="block text-xs uppercase tracking-wider text-amber-200/80 font-semibold mb-2 text-center">Select Castle Keep Tier</label>
+                <label
+                    class="block text-xs uppercase tracking-wider text-amber-200/80 font-semibold mb-2 text-center">Select
+                    Castle Keep Tier</label>
                 <div class="grid grid-cols-3 gap-2.5" id="difficulty-selector">
                     <button data-diff="easy" class="diff-btn active rounded-2xl p-3 text-center cursor-pointer">
-                        <div class="font-display font-bold text-xs sm:text-sm text-amber-200 leading-tight break-words">WATCH<br>TOWER</div>
+                        <div class="font-display font-bold text-xs sm:text-sm text-amber-200 leading-tight break-words">
+                            WATCH<br>TOWER</div>
                         <div class="text-xs text-stone-400 mt-0.5">3 Floors · Day</div>
                     </button>
                     <button data-diff="medium" class="diff-btn rounded-2xl p-3 text-center cursor-pointer">
-                        <div class="font-display font-bold text-xs sm:text-sm text-amber-300 leading-tight">CITADEL<br>KEEP</div>
+                        <div class="font-display font-bold text-xs sm:text-sm text-amber-300 leading-tight">
+                            CITADEL<br>KEEP</div>
                         <div class="text-xs text-stone-400 mt-0.5">5 Floors · Snow</div>
                     </button>
                     <button data-diff="hard" class="diff-btn rounded-2xl p-3 text-center cursor-pointer">
-                        <div class="font-display font-bold text-xs sm:text-sm text-rose-400 leading-tight">GRAND<br>SPIRE</div>
+                        <div class="font-display font-bold text-xs sm:text-sm text-rose-400 leading-tight">
+                            GRAND<br>SPIRE</div>
                         <div class="text-xs text-stone-400 mt-0.5">7 Floors · Dark</div>
                     </button>
                 </div>
@@ -339,44 +495,56 @@
 
             <!-- Control Placement Selector -->
             <div class="mb-5 text-left">
-                <label class="block text-xs uppercase tracking-wider text-amber-200/80 font-semibold mb-2 text-center">Control Placement</label>
+                <label
+                    class="block text-xs uppercase tracking-wider text-amber-200/80 font-semibold mb-2 text-center">Control
+                    Placement</label>
                 <div class="grid grid-cols-2 gap-2.5" id="control-placement-selector">
-                    <button type="button" data-placement="left" class="placement-btn diff-btn active rounded-xl py-2.5 px-3 text-center cursor-pointer font-display font-bold text-xs sm:text-sm text-amber-200">
+                    <button type="button" data-placement="left"
+                        class="placement-btn diff-btn active rounded-xl py-2.5 px-3 text-center cursor-pointer font-display font-bold text-xs sm:text-sm text-amber-200">
                         Joystick Left
                     </button>
-                    <button type="button" data-placement="right" class="placement-btn diff-btn rounded-xl py-2.5 px-3 text-center cursor-pointer font-display font-bold text-xs sm:text-sm text-amber-200">
+                    <button type="button" data-placement="right"
+                        class="placement-btn diff-btn rounded-xl py-2.5 px-3 text-center cursor-pointer font-display font-bold text-xs sm:text-sm text-amber-200">
                         Joystick Right
                     </button>
                 </div>
             </div>
 
-            <label for="chk-debug-mode" class="mb-4 flex items-center justify-center gap-2.5 px-3.5 py-2 rounded-xl bg-stone-900/65 border border-amber-500/25 text-xs font-semibold tracking-wide text-amber-200/90 cursor-pointer select-none">
-                <input id="chk-debug-mode" type="checkbox" class="w-4 h-4 rounded accent-amber-500 bg-stone-800 border-amber-600 cursor-pointer">
+            <label for="chk-debug-mode"
+                class="mb-4 flex items-center justify-center gap-2.5 px-3.5 py-2 rounded-xl bg-stone-900/65 border border-amber-500/25 text-xs font-semibold tracking-wide text-amber-200/90 cursor-pointer select-none">
+                <input id="chk-debug-mode" type="checkbox"
+                    class="w-4 h-4 rounded accent-amber-500 bg-stone-800 border-amber-600 cursor-pointer">
                 <span>Enable DEBUG Mode</span>
             </label>
 
-            <button id="btn-start-game" class="w-full py-4 rounded-2xl btn-glow font-display font-bold text-lg tracking-wider text-amber-50 uppercase cursor-pointer">
+            <button id="btn-start-game"
+                class="w-full py-4 rounded-2xl btn-glow font-display font-bold text-lg tracking-wider text-amber-50 uppercase cursor-pointer">
                 Enter The Keep
             </button>
         </div>
     </div>
 
     <!-- Pause Overlay -->
-    <div id="pause-screen" class="fixed inset-0 z-30 hidden flex items-center justify-center p-4 bg-stone-950/75 backdrop-blur-md">
+    <div id="pause-screen"
+        class="fixed inset-0 z-30 hidden flex items-center justify-center p-4 bg-stone-950/75 backdrop-blur-md">
         <div class="glass-panel max-w-sm w-full rounded-3xl p-7 text-center">
             <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-amber-100 mb-2">KEEP PAUSED</h2>
             <p class="text-stone-400 text-sm mb-6">Your ascent through the battlements rests.</p>
             <div class="flex flex-col gap-3">
-                <button id="btn-resume" class="w-full py-3.5 rounded-xl btn-glow font-display font-bold text-amber-50 tracking-wide cursor-pointer">
+                <button id="btn-resume"
+                    class="w-full py-3.5 rounded-xl btn-glow font-display font-bold text-amber-50 tracking-wide cursor-pointer">
                     Resume Ascent
                 </button>
-                <button id="btn-restart-pause" class="w-full py-3 rounded-xl bg-stone-800 hover:bg-stone-700 border border-amber-700/50 font-semibold text-amber-100 transition cursor-pointer">
+                <button id="btn-restart-pause"
+                    class="w-full py-3 rounded-xl bg-stone-800 hover:bg-stone-700 border border-amber-700/50 font-semibold text-amber-100 transition cursor-pointer">
                     Forge New Keep
                 </button>
-                <button id="btn-save-pause" class="w-full py-3 rounded-xl bg-emerald-950/75 hover:bg-emerald-900/80 border border-emerald-500/45 font-semibold text-emerald-200 transition cursor-pointer">
-                    Save as tm10.html
+                <button id="btn-save-pause"
+                    class="w-full py-3 rounded-xl bg-emerald-950/75 hover:bg-emerald-900/80 border border-emerald-500/45 font-semibold text-emerald-200 transition cursor-pointer">
+                    Save as tm13.html
                 </button>
-                <button id="btn-menu-pause" class="w-full py-3 rounded-xl bg-transparent hover:bg-stone-800/50 text-stone-400 hover:text-amber-200 text-sm font-semibold transition cursor-pointer">
+                <button id="btn-menu-pause"
+                    class="w-full py-3 rounded-xl bg-transparent hover:bg-stone-800/50 text-stone-400 hover:text-amber-200 text-sm font-semibold transition cursor-pointer">
                     Select Keep Tier
                 </button>
             </div>
@@ -384,15 +552,25 @@
     </div>
 
     <!-- Victory Overlay (Reserved for Final Princess Rescue Finale) -->
-    <div id="victory-screen" class="fixed inset-0 z-30 hidden flex items-center justify-center p-4 bg-stone-950/75 backdrop-blur-md">
+    <div id="victory-screen"
+        class="fixed inset-0 z-30 hidden flex items-center justify-center p-4 bg-stone-950/75 backdrop-blur-md">
         <div class="glass-panel max-w-md w-full rounded-3xl p-7 sm:p-8 text-center border-amber-400/50">
-            <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-amber-400/20 border border-amber-300/60 flex items-center justify-center text-amber-300 shadow-lg shadow-amber-500/25">
-                <svg class="w-9 h-9" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path></svg>
+            <div
+                class="w-16 h-16 mx-auto mb-4 rounded-full bg-amber-400/20 border border-amber-300/60 flex items-center justify-center text-amber-300 shadow-lg shadow-amber-500/25">
+                <svg class="w-9 h-9" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z">
+                    </path>
+                </svg>
             </div>
-            <h2 class="font-display text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-300 to-amber-500 mb-1">
+            <div class="victory-crown" aria-hidden="true">👑</div>
+            <h2
+                class="victory-title font-display text-5xl sm:text-6xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-100 via-yellow-300 to-amber-500 mb-3">
                 YOU WON!
             </h2>
-            <p class="text-stone-300 text-sm mb-6">Princess Aurelia is safe. The horse has carried you both to freedom!</p>
+            <div class="victory-subtitle">THE KINGDOM IS YOURS</div>
+            <p class="text-stone-300 text-sm mb-6">Princess Aurelia is safe. The horse has carried you both to freedom!
+            </p>
 
             <div class="mb-6">
                 <div class="bg-stone-900/85 border border-amber-800/60 rounded-2xl p-3.5">
@@ -402,10 +580,12 @@
             </div>
 
             <div class="flex flex-col gap-3">
-                <button id="btn-play-again" class="w-full py-3.5 rounded-xl btn-glow font-display font-bold text-amber-50 tracking-wide cursor-pointer">
+                <button id="btn-play-again"
+                    class="w-full py-3.5 rounded-xl btn-glow font-display font-bold text-amber-50 tracking-wide cursor-pointer">
                     Ascend Again
                 </button>
-                <button id="btn-win-menu" class="w-full py-3 rounded-xl bg-stone-800 hover:bg-stone-700 border border-amber-700/50 font-semibold text-amber-100 transition cursor-pointer">
+                <button id="btn-win-menu"
+                    class="w-full py-3 rounded-xl bg-stone-800 hover:bg-stone-700 border border-amber-700/50 font-semibold text-amber-100 transition cursor-pointer">
                     Select Keep Tier
                 </button>
             </div>
@@ -413,15 +593,23 @@
     </div>
 
     <!-- Game Over Overlay -->
-    <div id="gameover-screen" class="fixed inset-0 z-30 hidden flex items-center justify-center p-4 bg-stone-950/85 backdrop-blur-md">
+    <div id="gameover-screen"
+        class="fixed inset-0 z-30 hidden flex items-center justify-center p-4 bg-stone-950/85 backdrop-blur-md">
         <div class="glass-panel max-w-md w-full rounded-3xl p-7 sm:p-8 text-center border-rose-500/60">
-            <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-rose-500/20 border border-rose-400/60 flex items-center justify-center text-rose-400 shadow-lg shadow-rose-600/30">
-                <svg class="w-9 h-9" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+            <div
+                class="w-16 h-16 mx-auto mb-4 rounded-full bg-rose-500/20 border border-rose-400/60 flex items-center justify-center text-rose-400 shadow-lg shadow-rose-600/30">
+                <svg class="w-9 h-9" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                        d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z">
+                    </path>
+                </svg>
             </div>
-            <h2 class="font-display text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-rose-300 via-red-400 to-amber-500 mb-1">
+            <h2
+                class="font-display text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-rose-300 via-red-400 to-amber-500 mb-1">
                 SLAIN ON THE RAMPARTS
             </h2>
-            <p class="text-stone-300 text-sm mb-6">The Balcony Dread Stalker caught you in its grasp. One touch is fatal!</p>
+            <p class="text-stone-300 text-sm mb-6">The Balcony Dread Stalker caught you in its grasp. One touch is
+                fatal!</p>
 
             <div class="grid grid-cols-2 gap-3 mb-6">
                 <div class="bg-stone-900/85 border border-rose-900/60 rounded-2xl p-3">
@@ -435,10 +623,12 @@
             </div>
 
             <div class="flex flex-col gap-3">
-                <button id="btn-retry-gameover" class="w-full py-3.5 rounded-xl btn-glow font-display font-bold text-amber-50 tracking-wide cursor-pointer">
+                <button id="btn-retry-gameover"
+                    class="w-full py-3.5 rounded-xl btn-glow font-display font-bold text-amber-50 tracking-wide cursor-pointer">
                     Try Again
                 </button>
-                <button id="btn-lose-menu" class="w-full py-3 rounded-xl bg-stone-800 hover:bg-stone-700 border border-amber-700/50 font-semibold text-amber-100 transition cursor-pointer">
+                <button id="btn-lose-menu"
+                    class="w-full py-3 rounded-xl bg-stone-800 hover:bg-stone-700 border border-amber-700/50 font-semibold text-amber-100 transition cursor-pointer">
                     Select Keep Tier
                 </button>
             </div>
@@ -447,20 +637,20 @@
 
     <script>
         /**
-         * 3D TOWER MAZE - FANTASY CASTLE EDITION (v0.10)
+         * 3D TOWER MAZE - FANTASY CASTLE EDITION (v0.13)
          * Complete self-contained 3D Cylindrical Castle Labyrinth Game using Three.js & Web Audio API.
-         * v0.10:
+         * v0.13:
          *  - Removed old CROWN ALTAR LIT victory overlay trigger; touching the Summit Crown Altar with all
          *    Arcane Shards now activates the altar (`altarActivated = true`) and unlocks the Gold Summit Door
          *    with the toast message: "Crown Altar Lit! The Gold Door is now unlocked."
-         *  - Replaced the top-floor balcony key with an animated 3D Secret Treasure Chest easter egg that
+         *  - v0.14 makes the BM pursue the player, guarantees safe monster spawn positions, and adds a tower-view victory finale, gold door identity, and the Princess chamber layout.\n *  - Replaced the top-floor balcony key with an animated 3D Secret Treasure Chest easter egg that
          *    swings open with rising royal treasure, golden light, and erupting sparkle particles ("You found the Secret Treasure!").
          */
 
         // ==========================================
-        // 0. SAVE AS tm10.html & CACHE-BUSTING REFRESH
+        // 0. SAVE AS tm12.html & CACHE-BUSTING REFRESH
         // ==========================================
-        function downloadHtmlSnapshot(filename = 'tm10.html') {
+        function downloadHtmlSnapshot(filename = 'tm12.html') {
             try {
                 const htmlSource = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
                 const blob = new Blob([htmlSource], { type: 'text/html;charset=utf-8' });
@@ -557,7 +747,7 @@
                     gain.connect(this.ctx.destination);
                     osc.start();
                     osc.stop(this.ctx.currentTime + duration);
-                } catch (e) {}
+                } catch (e) { }
             }
             playJump() {
                 this.playTone(190, 'sine', 0.22, 0.15, 420);
@@ -945,23 +1135,21 @@
         // 4. MAIN GAME ENGINE & 3D RENDERER
         // ==========================================
         const DIFFICULTIES = {
-            easy:   { name: 'WATCHTOWER',   floors: 3, rings: 3, sectors: 12, hazardsPerFloor: 1, atmosphere: 'day' },
+            easy: { name: 'WATCHTOWER', floors: 3, rings: 3, sectors: 12, hazardsPerFloor: 1, atmosphere: 'day' },
             medium: { name: 'CITADEL KEEP', floors: 5, rings: 4, sectors: 14, hazardsPerFloor: 2, atmosphere: 'snow' },
-            hard:   { name: 'GRAND SPIRE',  floors: 7, rings: 4, sectors: 16, hazardsPerFloor: 3, atmosphere: 'night' }
+            hard: { name: 'GRAND SPIRE', floors: 7, rings: 4, sectors: 16, hazardsPerFloor: 3, atmosphere: 'night' }
         };
 
         const FLOOR_DOOR_THEMES = [
-            { name: 'Red',     color: 0xb91c1c, emissive: 0x3b0707, roughness: 0.65, metalness: 0.15, mapOuter: '#991b1b', mapInner: '#f87171' },
-            { name: 'Blue',    color: 0x1d4ed8, emissive: 0x0c1e4a, roughness: 0.65, metalness: 0.15, mapOuter: '#1e40af', mapInner: '#60a5fa' },
-            { name: 'Green',   color: 0x15803d, emissive: 0x062e16, roughness: 0.65, metalness: 0.15, mapOuter: '#166534', mapInner: '#4ade80' },
-            { name: 'Emerald', color: 0x059669, emissive: 0x043d2c, roughness: 0.30, metalness: 0.45, mapOuter: '#047857', mapInner: '#34d399' },
-            { name: 'Jade',    color: 0x2dd4bf, emissive: 0x0f4c45, roughness: 0.35, metalness: 0.30, mapOuter: '#0d9488', mapInner: '#99f6e4' },
-            { name: 'Bronze',  color: 0xb45309, emissive: 0x381904, roughness: 0.35, metalness: 0.78, mapOuter: '#92400e', mapInner: '#f59e0b' },
-            { name: 'Silver',  color: 0xcbd5e1, emissive: 0x27303f, roughness: 0.24, metalness: 0.90, mapOuter: '#94a3b8', mapInner: '#f8fafc' },
-            { name: 'Gold',    color: 0xfbbf24, emissive: 0x452b04, roughness: 0.22, metalness: 0.92, mapOuter: '#d97706', mapInner: '#fef08a' }
+            { name: 'Ruby', color: 0xe11d48, emissive: 0x4c0519, roughness: 0.28, metalness: 0.55, mapOuter: '#9f1239', mapInner: '#fb7185' },
+            { name: 'Sapphire', color: 0x2563eb, emissive: 0x172554, roughness: 0.24, metalness: 0.72, mapOuter: '#1e40af', mapInner: '#93c5fd' },
+            { name: 'Amethyst', color: 0x9333ea, emissive: 0x3b0764, roughness: 0.30, metalness: 0.58, mapOuter: '#6b21a8', mapInner: '#d8b4fe' },
+            { name: 'Jade', color: 0x14b8a6, emissive: 0x042f2e, roughness: 0.26, metalness: 0.48, mapOuter: '#0f766e', mapInner: '#99f6e4' },
+            { name: 'Ivory', color: 0xf1f5f9, emissive: 0x475569, roughness: 0.22, metalness: 0.38, mapOuter: '#64748b', mapInner: '#ffffff' },
+            { name: 'Obsidian', color: 0x475569, emissive: 0x020617, roughness: 0.18, metalness: 0.92, mapOuter: '#1e293b', mapInner: '#cbd5e1' }
         ];
 
-        const GOLD_DOOR_THEME = FLOOR_DOOR_THEMES[FLOOR_DOOR_THEMES.length - 1];
+        const GOLD_DOOR_THEME = { name: 'Gold', color: 0xf5b82e, emissive: 0x7c3f08, roughness: 0.24, metalness: 0.82, mapOuter: '#a16207', mapInner: '#fde68a' };
 
         const CONSTANTS = {
             INNER_RADIUS: 4.5,
@@ -1849,43 +2037,77 @@
                 const ep = this.entrancePath;
                 if (!ep) return;
                 const group = new THREE.Group();
-                const coat = new THREE.MeshStandardMaterial({ color: 0x7c3f20, roughness: 0.72 });
-                const dark = new THREE.MeshStandardMaterial({ color: 0x21140f, roughness: 0.85 });
-                const mane = new THREE.MeshStandardMaterial({ color: 0x17110e, roughness: 0.9 });
-                const body = new THREE.Mesh(new THREE.SphereGeometry(0.78, 18, 14), coat);
-                body.scale.set(1.25, 0.78, 0.72); body.position.y = 1.15; group.add(body);
-                const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.38, 1.05, 12), coat);
-                neck.position.set(0, 1.72, 0.48); neck.rotation.x = -0.42; group.add(neck);
-                const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 12), coat);
-                head.position.set(0, 2.15, 0.78); group.add(head);
-                const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), coat);
-                muzzle.scale.set(0.9,0.7,0.8); muzzle.position.set(0,2.02,1.04); group.add(muzzle);
-                for (const side of [-1,1]) {
-                    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.09,0.38,8), coat);
-                    ear.position.set(side*0.2,2.48,0.72); ear.rotation.z=side*0.18; group.add(ear);
-                    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045,8,8), new THREE.MeshBasicMaterial({color:0x080808}));
-                    eye.position.set(side*0.29,2.2,0.88); group.add(eye);
+                const coat = new THREE.MeshStandardMaterial({ color: 0x9a542c, roughness: 0.76 });
+                const coatLight = new THREE.MeshStandardMaterial({ color: 0xb97848, roughness: 0.72 });
+                const dark = new THREE.MeshStandardMaterial({ color: 0x21140f, roughness: 0.86 });
+                const mane = new THREE.MeshStandardMaterial({ color: 0x24150f, roughness: 0.92 });
+                const leather = new THREE.MeshStandardMaterial({ color: 0x4a2417, roughness: 0.65 });
+                const gold = new THREE.MeshStandardMaterial({ color: 0xd6a84f, metalness: 0.62, roughness: 0.34 });
+                const eyeMat = new THREE.MeshStandardMaterial({ color: 0x17100d, roughness: 0.25 });
+                const addMesh = (geo, mat, pos, scale = null, rot = null) => {
+                    const m = new THREE.Mesh(geo, mat); m.position.set(...pos);
+                    if (scale) m.scale.set(...scale); if (rot) m.rotation.set(...rot);
+                    m.castShadow = true; m.receiveShadow = true; group.add(m); return m;
+                };
+
+                // Rounded barrel, chest and hindquarters give the horse a clear four-legged silhouette.
+                addMesh(new THREE.SphereGeometry(0.72, 24, 18), coat, [0, 1.22, 0], [0.78, 0.82, 1.32]);
+                addMesh(new THREE.SphereGeometry(0.43, 18, 14), coatLight, [0, 1.27, 0.52], [0.72, 0.92, 0.82]);
+                addMesh(new THREE.SphereGeometry(0.48, 18, 14), coat, [0, 1.25, -0.58], [0.72, 0.88, 0.82]);
+
+                const neck = addMesh(new THREE.CylinderGeometry(0.25, 0.34, 1.05, 14), coat, [0, 1.83, 0.48], [1, 1, 1], [0.48, 0, 0]);
+                const headPivot = new THREE.Group(); headPivot.position.set(0, 2.18, 0.91); group.add(headPivot);
+                const head = new THREE.Mesh(new THREE.SphereGeometry(0.31, 18, 14), coatLight);
+                head.scale.set(0.82, 1.18, 1.22); head.position.set(0, 0.02, 0.12); head.castShadow = true; headPivot.add(head);
+                const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), coatLight);
+                muzzle.scale.set(0.95, 0.72, 0.92); muzzle.position.set(0, -0.22, 0.42); muzzle.castShadow = true; headPivot.add(muzzle);
+                for (const side of [-1, 1]) {
+                    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.36, 10), coat);
+                    ear.position.set(side * 0.17, 0.38, 0.02); ear.rotation.z = side * 0.22; ear.castShadow = true; headPivot.add(ear);
+                    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 10), eyeMat);
+                    eye.position.set(side * 0.245, 0.12, 0.25); headPivot.add(eye);
+                    const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), dark);
+                    nostril.position.set(side * 0.13, -0.19, 0.61); headPivot.add(nostril);
                 }
-                const maneMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42,0.9,0.25), mane);
-                maneMesh.position.set(0,2.02,0.34); group.add(maneMesh);
-                const tail = new THREE.Mesh(new THREE.ConeGeometry(0.16,0.85,8), mane);
-                tail.position.set(0,1.15,-0.92); tail.rotation.x=-Math.PI/2.7; group.add(tail);
-                const legs=[];
-                for (const x of [-0.42,0.42]) for (const z of [-0.38,0.42]) {
-                    const leg = new THREE.Group(); leg.position.set(x,0.92,z);
-                    const limb = new THREE.Mesh(new THREE.CylinderGeometry(0.095,0.075,0.82,8),coat);
-                    limb.position.y=-0.4; leg.add(limb);
-                    const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.12,0.16,8),dark);
-                    hoof.position.y=-0.82; leg.add(hoof); group.add(leg); legs.push(leg);
+
+                // Layered mane follows the crest of the neck, with a forelock between the ears.
+                for (let i = 0; i < 6; i++) {
+                    const lock = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.075, 0.34, 8), mane);
+                    lock.position.set(0, 2.43 - i * 0.16, 0.53 - i * 0.115);
+                    lock.rotation.x = -0.55; lock.castShadow = true; group.add(lock);
                 }
-                const saddle = new THREE.Mesh(new THREE.BoxGeometry(1.0,0.16,0.82), new THREE.MeshStandardMaterial({color:0x991b1b,roughness:0.6}));
-                saddle.position.set(0,1.78,-0.02); group.add(saddle);
-                const theta=this.getPathCenterTheta(ep.endR);
-                const r=ep.endR-1.6;
-                group.position.set(Math.cos(theta)*r,this.getPathSurfaceY(r),Math.sin(theta)*r);
-                group.rotation.y=Math.atan2(-Math.sin(theta),-Math.cos(theta));
+                const forelock = addMesh(new THREE.SphereGeometry(0.16, 12, 10), mane, [0, 2.57, 1.02], [0.8, 1.25, 0.72]);
+                const tailPivot = new THREE.Group(); tailPivot.position.set(0, 1.45, -0.98); group.add(tailPivot);
+                const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, 0.78, 9), mane);
+                tail.position.set(0, -0.32, -0.12); tail.rotation.x = -0.38; tail.castShadow = true; tailPivot.add(tail);
+
+                const legs = [];
+                for (const x of [-0.39, 0.39]) for (const z of [-0.43, 0.43]) {
+                    const leg = new THREE.Group(); leg.position.set(x, 0.91, z); group.add(leg);
+                    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.105, 0.48, 10), coat);
+                    upper.position.y = -0.22; upper.castShadow = true; leg.add(upper);
+                    const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.43, 10), coatLight);
+                    lower.position.y = -0.65; lower.castShadow = true; leg.add(lower);
+                    const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.12, 0.17, 10), dark);
+                    hoof.position.y = -0.93; hoof.castShadow = true; leg.add(hoof);
+                    legs.push(leg);
+                }
+
+                // A proper royal saddle, blanket, girth and brass fittings.
+                addMesh(new THREE.BoxGeometry(0.72, 0.13, 0.92), leather, [0, 1.83, -0.02]);
+                addMesh(new THREE.BoxGeometry(0.78, 0.08, 0.98), new THREE.MeshStandardMaterial({ color: 0x7f1d32, roughness: 0.58 }), [0, 1.73, -0.02]);
+                for (const side of [-1, 1]) {
+                    addMesh(new THREE.TorusGeometry(0.18, 0.035, 8, 18), gold, [side * 0.39, 1.77, -0.02], null, [Math.PI / 2, 0, 0]);
+                    addMesh(new THREE.BoxGeometry(0.055, 0.48, 0.07), leather, [side * 0.39, 1.49, -0.02]);
+                }
+                addMesh(new THREE.SphereGeometry(0.075, 12, 10), gold, [0, 1.92, -0.02], [1, 0.7, 0.7]);
+
+                const theta = this.getPathCenterTheta(ep.endR);
+                const r = ep.endR - 1.6;
+                group.position.set(Math.cos(theta) * r, this.getPathSurfaceY(r), Math.sin(theta) * r);
+                group.rotation.y = Math.atan2(-Math.sin(theta), -Math.cos(theta));
                 this.hillGroup.add(group);
-                this.rescueHorse={group,legs,baseY:group.position.y,phase:0,active:true};
+                this.rescueHorse = { group, legs, headPivot, tailPivot, baseY: group.position.y, phase: 0, active: true };
             }
 
             createPrincessMesh(x, y, z, facingYaw) {
@@ -2225,6 +2447,64 @@
                 const pz = Math.sin(princessTheta) * princessRadius;
                 const princessYaw = Math.atan2(-px, -pz);
                 this.createPrincessMesh(px, yBase, pz, princessYaw);
+
+                // Single bed tucked against the outer wall, turned sideways so it stays clear of the Princess's walking route.
+                const bedGroup = new THREE.Group();
+                const bedTheta = princessTheta;
+                const bedRadius = CONSTANTS.INNER_RADIUS + CONSTANTS.TOP_CHAMBER_WIDTH - 0.95;
+                bedGroup.position.set(Math.cos(bedTheta) * bedRadius, yBase, Math.sin(bedTheta) * bedRadius);
+                bedGroup.rotation.y = princessYaw + Math.PI / 2;
+                const bedFrame = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.32, 1.82), new THREE.MeshStandardMaterial({ color: 0x5b3426, roughness: 0.65 }));
+                bedFrame.position.y = 0.18; bedGroup.add(bedFrame);
+                const mattress = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.18, 1.76), new THREE.MeshStandardMaterial({ color: 0xe8d9c4, roughness: 0.95 }));
+                mattress.position.y = 0.43; bedGroup.add(mattress);
+                const blanket = new THREE.Mesh(new THREE.BoxGeometry(0.99, 0.10, 0.92), new THREE.MeshStandardMaterial({ color: 0x8b3151, roughness: 0.8 }));
+                blanket.position.set(0, 0.56, -0.28); bedGroup.add(blanket);
+                const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.12, 0.34), new THREE.MeshStandardMaterial({ color: 0xf8e8d5, roughness: 0.9 }));
+                pillow.position.set(0, 0.57, 0.64); bedGroup.add(pillow);
+                this.towerGroup.add(bedGroup);
+
+                // Bedside table and candle sit beside the bed, away from the Princess's patrol line.
+                const table = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.48, 0.48), new THREE.MeshStandardMaterial({ color: 0x4b2e22, roughness: 0.65 }));
+                const tableTheta = bedTheta + 0.19;
+                const tableRadius = bedRadius - 0.05;
+                table.position.set(Math.cos(tableTheta) * tableRadius, yBase + 0.24, Math.sin(tableTheta) * tableRadius);
+                this.towerGroup.add(table);
+                const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.30, 10), new THREE.MeshStandardMaterial({ color: 0xfff1c7, emissive: 0xffa62b, emissiveIntensity: 0.35 }));
+                candle.position.set(table.position.x, yBase + 0.63, table.position.z);
+                this.towerGroup.add(candle);
+                const flame = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffb52e }));
+                flame.position.set(candle.position.x, yBase + 0.82, candle.position.z);
+                this.towerGroup.add(flame);
+                const candleLight = new THREE.PointLight(0xffb34d, 0.7, 5);
+                candleLight.position.copy(flame.position); this.towerGroup.add(candleLight);
+
+                // Steel safety rail around the lift opening, leaving a clear approach at the gold lift doors.
+                const railMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.92, roughness: 0.24 });
+                const railRadius = CONSTANTS.INNER_RADIUS - 0.22;
+                const railGapTheta = outerTheta;
+                const railSegments = 28;
+                for (let r = 0; r < railSegments; r++) {
+                    const theta = (r / railSegments) * Math.PI * 2;
+                    const delta = Math.atan2(Math.sin(theta - railGapTheta), Math.cos(theta - railGapTheta));
+                    if (Math.abs(delta) < 0.48) continue;
+                    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 1.15, 8), railMat);
+                    post.position.set(Math.cos(theta) * railRadius, yBase + 0.58, Math.sin(theta) * railRadius);
+                    this.towerGroup.add(post);
+                }
+                const railArc = Math.PI * 2 - 0.96;
+                const topRailGeo = new THREE.TorusGeometry(railRadius, 0.075, 8, 64, railArc);
+                topRailGeo.rotateZ(railGapTheta + 0.48);
+                const topRail = new THREE.Mesh(topRailGeo, railMat);
+                topRail.rotation.x = Math.PI / 2;
+                topRail.position.y = yBase + 1.12;
+                this.towerGroup.add(topRail);
+                const midRailGeo = new THREE.TorusGeometry(railRadius, 0.045, 8, 64, railArc);
+                midRailGeo.rotateZ(railGapTheta + 0.48);
+                const midRail = new THREE.Mesh(midRailGeo, railMat);
+                midRail.rotation.x = Math.PI / 2;
+                midRail.position.y = yBase + 0.62;
+                this.towerGroup.add(midRail);
 
                 this.topChamber = {
                     floorIdx: chamberFloorIdx,
@@ -2817,6 +3097,7 @@
                 });
 
                 this.maze = new PolarTowerMaze(config.floors, config.rings, config.sectors);
+                this.floorThemeOrder = [...FLOOR_DOOR_THEMES].sort(() => Math.random() - 0.5);
                 this.totalGems = config.floors;
                 this.gemsCollected = 0;
                 this.elapsedTime = 0;
@@ -3119,6 +3400,9 @@
                     moving: false,
                     speed: 6.2,
                     boardingCooldown: 0,
+                    boardingTimer: 0,
+                    boardingDoor: null,
+                    requiresExit: false,
                     lastArrivalFloor: -1
                 };
 
@@ -3162,7 +3446,7 @@
                     const isTopBattlement = (f === config.floors - 1);
                     const doorTheme = isTopBattlement
                         ? GOLD_DOOR_THEME
-                        : FLOOR_DOOR_THEMES[f % (FLOOR_DOOR_THEMES.length - 1)];
+                        : this.floorThemeOrder[f % this.floorThemeOrder.length];
 
                     const upSideTheta = (f % 2 === 0) ? sideATheta : sideBTheta;
                     const doorConfigs = [
@@ -3176,7 +3460,7 @@
                         }
                     ];
                     if (f >= 1) {
-                        const prevDoorTheme = FLOOR_DOOR_THEMES[(f - 1) % (FLOOR_DOOR_THEMES.length - 1)];
+                        const prevDoorTheme = this.floorThemeOrder[(f - 1) % this.floorThemeOrder.length];
                         const downSideTheta = (f % 2 === 0) ? sideBTheta : sideATheta;
                         doorConfigs.push({
                             theta: downSideTheta,
@@ -3512,6 +3796,17 @@
 
                 this.player.pos.set(spawnX, spawnY, spawnZ);
                 this.player.vel.set(0, 0, 0);
+                this.player.mesh.position.copy(this.player.pos);
+                this.player.mesh.rotation.set(0, 0, 0);
+                this.player.mesh.scale.setScalar(1);
+                this.player.invulnTimer = 0;
+                this.player.teleportCooldown = 0;
+                this.keys = {};
+                this.joystickVec = { x: 0, y: 0 };
+                this.joystickActive = false;
+                this.ending = null;
+                this.cameraMode = 'FIRST';
+                this.syncCameraUI();
                 this.player.currentFloor = 0;
                 this.player.yaw = Math.atan2(dxUp, dzUp);
                 this.camOrbit.yaw = uphillYaw;
@@ -4020,6 +4315,32 @@
 
             spawnBalconyMonster(floorIdx, radius, startTheta, dir) {
                 const yBase = floorIdx * CONSTANTS.FLOOR_HEIGHT;
+                // Hole sectors remove the full width of the balcony ring. Use angular distance
+                // from each hole's centre (works across the 0/2π boundary) and a generous margin.
+                const angleIsOverHole = (theta, extra = 0.12) => this.balconyHoles.some(h => {
+                    if (h.floorIdx !== floorIdx) return false;
+                    const delta = Math.atan2(Math.sin(theta - h.thetaMid), Math.cos(theta - h.thetaMid));
+                    return Math.abs(delta) <= (h.dTheta * 0.5 + extra);
+                });
+                // Sample the entire circle, then choose a safe angle furthest from any opening.
+                let safeTheta = startTheta;
+                let bestClearance = -1;
+                for (let i = 0; i < 360; i++) {
+                    const candidate = i * Math.PI * 2 / 360;
+                    let clearance = Math.PI;
+                    for (const h of this.balconyHoles) {
+                        if (h.floorIdx !== floorIdx) continue;
+                        const delta = Math.atan2(Math.sin(candidate - h.thetaMid), Math.cos(candidate - h.thetaMid));
+                        clearance = Math.min(clearance, Math.abs(delta) - h.dTheta * 0.5);
+                    }
+                    if (!this.balconyHoles.some(h => h.floorIdx === floorIdx) || clearance > bestClearance) {
+                        if (!angleIsOverHole(candidate, 0.22) && clearance > bestClearance) {
+                            bestClearance = clearance;
+                            safeTheta = candidate;
+                        }
+                    }
+                }
+                startTheta = safeTheta;
                 const group = new THREE.Group();
 
                 const chitinMat = new THREE.MeshStandardMaterial({
@@ -4133,7 +4454,13 @@
                     rightArm,
                     torso,
                     aura,
-                    walkPhase: Math.random() * Math.PI * 2
+                    walkPhase: Math.random() * Math.PI * 2,
+                    turnCooldown: 0,
+                    randomTurnTimer: 5 + Math.random() * 7,
+                    playerScaredAway: false,
+                    chasingPlayer: false,
+                    huntTimer: 0,
+                    huntDirection: dir
                 });
             }
 
@@ -4485,6 +4812,10 @@
                     this.particles.rotation.y += dt * 0.03;
                 }
 
+                if (this.snowParticles) {
+                    const inPrincessChamber = this.player && this.player.currentFloor >= DIFFICULTIES[this.difficultyKey].floors;
+                    this.snowParticles.visible = (this.atmosphere === 'snow' && !inPrincessChamber);
+                }
                 if (this.snowParticles && this.snowParticles.visible) {
                     const posAttr = this.snowParticles.geometry.attributes.position;
                     const arr = posAttr.array;
@@ -4510,10 +4841,12 @@
 
                 this.updatePrincess(dt, now);
                 if (this.rescueHorse && this.rescueHorse.active) {
-                    const horse=this.rescueHorse; horse.phase += dt*7;
-                    horse.legs.forEach((leg,i)=>{ leg.rotation.x=Math.sin(horse.phase+(i%2)*Math.PI)*0.12; });
-                    horse.group.position.y=horse.baseY+Math.sin(now*1.8)*0.035;
-                    horse.group.rotation.y+=Math.sin(now*0.45)*dt*0.035;
+                    const horse = this.rescueHorse; horse.phase += dt * 7;
+                    horse.legs.forEach((leg, i) => { leg.rotation.x = Math.sin(horse.phase + (i % 2) * Math.PI) * 0.16; });
+                    horse.group.position.y = horse.baseY + Math.sin(now * 1.8) * 0.045;
+                    if (horse.headPivot) horse.headPivot.rotation.x = Math.sin(now * 1.25) * 0.055;
+                    if (horse.tailPivot) horse.tailPivot.rotation.y = Math.sin(now * 2.1) * 0.22;
+                    horse.group.rotation.y += Math.sin(now * 0.45) * dt * 0.035;
                 }
 
                 for (const g of this.gems) {
@@ -4889,9 +5222,9 @@
                 const p = this.player.pos;
                 const config = DIFFICULTIES[this.difficultyKey];
                 if (this.rescueHorse && this.rescueHorse.active && this.princess && this.princess.following) {
-                    const hp=this.rescueHorse.group.position;
-                    if (Math.hypot(p.x-hp.x,p.z-hp.z)<2.0 && Math.hypot(this.princess.pos.x-hp.x,this.princess.pos.z-hp.z)<5.0) {
-                        this.rescueHorse.active=false;
+                    const hp = this.rescueHorse.group.position;
+                    if (Math.hypot(p.x - hp.x, p.z - hp.z) < 2.0 && Math.hypot(this.princess.pos.x - hp.x, this.princess.pos.z - hp.z) < 5.0) {
+                        this.rescueHorse.active = false;
                         this.startEnding('WIN');
                         return;
                     }
@@ -4989,13 +5322,6 @@
                             continue;
                         }
 
-                        const isChamberReturnDoor = (d.floorIdx === config.floors && d.direction === 'DOWN');
-                        if (isChamberReturnDoor) {
-                            // Top Chamber return lift door stays open so the Hero & Princess can freely board the lift downward
-                            d.isOpen = !lift.moving;
-                            continue;
-                        }
-
                         const distToDoor = Math.hypot(p.x - d.x, p.z - d.z);
                         const hasUnlockRequirement = d.requiresAltar
                             ? this.altarActivated
@@ -5024,30 +5350,49 @@
                         }
                     }
 
-                    // Board Lift when stepping inside the open doorway
-                    if (!lift.moving && lift.boardingCooldown <= 0 && playerOnLift) {
-                        let chosenDoor = null;
-                        let bestAngDiff = Infinity;
-                        for (const d of this.floorDoors) {
-                            if (d.floorIdx === this.player.currentFloor && d.isOpen) {
+                    // Board deliberately: open the door, step onto the platform, pause for
+                    // the Princess, then close the doors and travel. One trip per entry.
+                    if (!playerOnLift) {
+                        lift.boardingTimer = 0;
+                        lift.boardingDoor = null;
+                        lift.requiresExit = false;
+                    } else if (!lift.moving && lift.boardingCooldown <= 0 && !lift.requiresExit) {
+                        if (!lift.boardingDoor) {
+                            let chosenDoor = null;
+                            let bestAngDiff = Infinity;
+                            for (const d of this.floorDoors) {
+                                if (d.floorIdx !== this.player.currentFloor || !d.isOpen) continue;
                                 let ad = Math.abs(pTheta - d.theta);
                                 if (ad > Math.PI) ad = Math.PI * 2 - ad;
-                                if (ad < bestAngDiff) {
-                                    bestAngDiff = ad;
-                                    chosenDoor = d;
-                                }
+                                if (ad < bestAngDiff) { bestAngDiff = ad; chosenDoor = d; }
+                            }
+                            if (chosenDoor && chosenDoor.targetFloor >= 0 && chosenDoor.targetFloor <= config.floors) {
+                                lift.boardingDoor = chosenDoor;
+                                lift.boardingTimer = 0;
                             }
                         }
-                        if (chosenDoor && chosenDoor.targetFloor >= 0 && chosenDoor.targetFloor <= config.floors) {
-                            lift.targetFloor = chosenDoor.targetFloor;
-                            lift.moving = true;
-                            for (const d of this.floorDoors) d.isOpen = false;
-                            sfx.playTeleport(chosenDoor.direction === 'UP');
-                            if (chosenDoor.targetFloor === config.floors) {
-                                this.showToast('Ascending to the Top Tower Chamber...');
-                            } else {
-                                const verb = chosenDoor.direction === 'UP' ? 'Ascending' : 'Descending';
-                                this.showToast(`${verb} on the Central Lift to Battlement ${chosenDoor.targetFloor + 1}...`);
+
+                        if (lift.boardingDoor) {
+                            lift.boardingTimer += dt;
+                            const pr = this.princess;
+                            const princessBoarded = !pr || !pr.following ||
+                                Math.hypot(pr.pos.x, pr.pos.z) < CONSTANTS.INNER_RADIUS - 0.55;
+                            // Give the Princess up to 2.6 seconds to step onto the lift.
+                            if (lift.boardingTimer >= 1.15 && (princessBoarded || lift.boardingTimer >= 2.6)) {
+                                const chosenDoor = lift.boardingDoor;
+                                lift.targetFloor = chosenDoor.targetFloor;
+                                lift.moving = true;
+                                lift.requiresExit = true;
+                                lift.boardingDoor = null;
+                                lift.boardingTimer = 0;
+                                for (const d of this.floorDoors) d.isOpen = false;
+                                sfx.playDoorClose ? sfx.playDoorClose() : sfx.playTeleport(chosenDoor.direction === 'UP');
+                                if (chosenDoor.targetFloor === config.floors) {
+                                    this.showToast('Doors closing... ascending to the Top Tower Chamber!');
+                                } else {
+                                    const verb = chosenDoor.direction === 'UP' ? 'Ascending' : 'Descending';
+                                    this.showToast(`Doors closing... ${verb} to Battlement ${chosenDoor.targetFloor + 1}.`);
+                                }
                             }
                         }
                     }
@@ -5074,11 +5419,11 @@
 
                             const arrivalDoor = this.floorDoors.find(
                                 d => d.floorIdx === lift.currentFloor &&
-                                     d.targetFloor !== lift.currentFloor &&
-                                     ((lift.currentFloor === 0 && d.direction === 'UP') ||
-                                      (lift.currentFloor === config.floors && d.direction === 'DOWN') ||
-                                      (lift.currentFloor > 0 && lift.currentFloor < config.floors &&
-                                       ((d.direction === 'DOWN' && lift.currentFloor === this.player.currentFloor) || true)))
+                                    d.targetFloor !== lift.currentFloor &&
+                                    ((lift.currentFloor === 0 && d.direction === 'UP') ||
+                                        (lift.currentFloor === config.floors && d.direction === 'DOWN') ||
+                                        (lift.currentFloor > 0 && lift.currentFloor < config.floors &&
+                                            ((d.direction === 'DOWN' && lift.currentFloor === this.player.currentFloor) || true)))
                             );
 
                             let bestDoor = null;
@@ -5208,6 +5553,41 @@
 
                 // 6. Update & Check Balcony Dread Stalker (Instant Death on Touch)
                 for (const m of this.balconyMonsters) {
+                    // BM patrols at walking pace. Sneaking up behind him triggers
+                    // a 30-second committed walk in the player's direction.
+                    const pxNow = Math.cos(m.theta) * m.radius;
+                    const pzNow = Math.sin(m.theta) * m.radius;
+                    const offsetX = p.x - pxNow;
+                    const offsetZ = p.z - pzNow;
+                    const playerDistance = Math.hypot(offsetX, offsetZ);
+                    const sameFloor = m.floorIdx === this.player.currentFloor && Math.abs(p.y - m.yBase) < 2.0;
+                    const patrolDir = Math.sign(m.angularSpeed) || 1;
+                    const forwardX = -Math.sin(m.theta) * patrolDir;
+                    const forwardZ = Math.cos(m.theta) * patrolDir;
+                    const behindDot = offsetX * forwardX + offsetZ * forwardZ;
+                    const playerTheta = Math.atan2(p.z, p.x);
+                    const toPlayer = Math.atan2(Math.sin(playerTheta - m.theta), Math.cos(playerTheta - m.theta));
+                    const walkSpeed = 2.35 / m.radius;
+
+                    // Only a close approach from behind wakes the BM.
+                    if (m.huntTimer <= 0 && sameFloor && playerDistance < 4.8 && behindDot < -0.15) {
+                        m.huntTimer = 30;
+                        m.huntDirection = Math.sign(toPlayer) || patrolDir;
+                    }
+
+                    if (m.huntTimer > 0) {
+                        m.huntTimer = Math.max(0, m.huntTimer - dt);
+                        m.chasingPlayer = true;
+                        m.angularSpeed = m.huntDirection * walkSpeed;
+                    } else {
+                        m.chasingPlayer = false;
+                        m.angularSpeed = patrolDir * walkSpeed;
+                        m.randomTurnTimer -= dt;
+                        if (m.randomTurnTimer <= 0) {
+                            m.angularSpeed = -m.angularSpeed;
+                            m.randomTurnTimer = 5 + Math.random() * 8;
+                        }
+                    }
                     let nextTheta = m.theta + m.angularSpeed * dt;
                     if (nextTheta < 0) nextTheta += Math.PI * 2;
                     if (nextTheta >= Math.PI * 2) nextTheta -= Math.PI * 2;
@@ -5215,8 +5595,9 @@
                     let blockedByHole = false;
                     for (const hole of this.balconyHoles) {
                         if (hole.floorIdx === m.floorIdx) {
-                            const pad = 0.14;
-                            if (nextTheta >= hole.thetaStart - pad && nextTheta <= hole.thetaEnd + pad) {
+                            const delta = Math.atan2(Math.sin(nextTheta - hole.thetaMid), Math.cos(nextTheta - hole.thetaMid));
+                            const overlaps = Math.abs(delta) <= (hole.dTheta * 0.5 + 0.22);
+                            if (overlaps) {
                                 blockedByHole = true;
                                 break;
                             }
@@ -5225,6 +5606,16 @@
 
                     if (blockedByHole) {
                         m.angularSpeed = -m.angularSpeed;
+                        // Nudge away from the opening so repeated frame checks cannot trap the monster in place.
+                        for (let n = 0; n < 12; n++) {
+                            const candidate = (m.theta + m.angularSpeed * dt * (n + 1) * 2.5 + Math.PI * 2) % (Math.PI * 2);
+                            const stillOverHole = this.balconyHoles.some(h => {
+                                if (h.floorIdx !== m.floorIdx) return false;
+                                const delta = Math.atan2(Math.sin(candidate - h.thetaMid), Math.cos(candidate - h.thetaMid));
+                                return Math.abs(delta) <= (h.dTheta * 0.5 + 0.22);
+                            });
+                            if (!stillOverHole) { m.theta = candidate; break; }
+                        }
                     } else {
                         m.theta = nextTheta;
                     }
@@ -5238,12 +5629,12 @@
                     const tangentZ = Math.cos(m.theta) * travelDir;
                     m.group.rotation.y = Math.atan2(tangentX, tangentZ);
 
-                    m.walkPhase += dt * 7.2;
+                    m.walkPhase += dt * 4.2;
                     const stride = Math.sin(m.walkPhase);
-                    m.leftLeg.rotation.x = stride * 0.55;
-                    m.rightLeg.rotation.x = -stride * 0.55;
-                    m.leftArm.rotation.x = -0.35 - stride * 0.45;
-                    m.rightArm.rotation.x = -0.35 + stride * 0.45;
+                    m.leftLeg.rotation.x = stride * 0.34;
+                    m.rightLeg.rotation.x = -stride * 0.34;
+                    m.leftArm.rotation.x = -0.35 - stride * 0.28;
+                    m.rightArm.rotation.x = -0.35 + stride * 0.28;
                     m.torso.position.y = 1.65 + Math.abs(Math.cos(m.walkPhase)) * 0.08;
                     m.aura.scale.setScalar(1.0 + Math.sin(this.elapsedTime * 5 + m.floorIdx) * 0.12);
 
@@ -5254,9 +5645,9 @@
                         }
                     }
                     if (this.princess && this.princess.following && m.floorIdx === this.princess.currentFloor) {
-                        const pd=Math.hypot(this.princess.pos.x-mx,this.princess.pos.z-mz);
-                        if (pd < 1.45 && Math.abs(this.princess.pos.y-m.yBase)<1.8) {
-                            this.startEnding('PRINCESS',m); return;
+                        const pd = Math.hypot(this.princess.pos.x - mx, this.princess.pos.z - mz);
+                        if (pd < 1.45 && Math.abs(this.princess.pos.y - m.yBase) < 1.8) {
+                            this.startEnding('PRINCESS', m); return;
                         }
                     }
                 }
@@ -5614,6 +6005,10 @@
                 document.getElementById('pause-screen').classList.add('hidden');
                 document.getElementById('victory-screen').classList.add('hidden');
                 document.getElementById('gameover-screen').classList.add('hidden');
+                const gameOverHeading = document.querySelector('#gameover-screen h2');
+                const gameOverMessage = document.querySelector('#gameover-screen p');
+                if (gameOverHeading) gameOverHeading.textContent = 'GAME OVER';
+                if (gameOverMessage) gameOverMessage.textContent = 'Your quest has ended. Try again, brave adventurer.';
                 document.getElementById('hud-overlay').classList.remove('hidden');
 
                 this.showToast(`Gather ${this.totalGems} Arcane Shards, ignite the Crown Altar & rescue the Princess!`);
@@ -5642,64 +6037,73 @@
                 document.getElementById('start-screen').classList.remove('hidden');
             }
 
-            startEnding(kind, monster=null) {
+            startEnding(kind, monster = null) {
                 if (this.state !== 'PLAYING') return;
-                this.state='ENDING';
+                this.state = 'ENDING';
                 this.hideDialogueBox();
-                this.joystickVec.x=0; this.joystickVec.y=0;
-                this.ending={kind,monster,time:0,finished:false,origin:kind==='HERO'?this.player.pos.clone():(this.princess?this.princess.pos.clone():new THREE.Vector3()),
-                    monsterOrigin:monster?monster.group.position.clone():null};
-                this.cameraMode='THIRD';
-                if (kind==='WIN') {
+                this.joystickVec.x = 0; this.joystickVec.y = 0;
+                this.ending = {
+                    kind, monster, time: 0, finished: false, origin: kind === 'HERO' ? this.player.pos.clone() : (this.princess ? this.princess.pos.clone() : new THREE.Vector3()),
+                    monsterOrigin: monster ? monster.group.position.clone() : null
+                };
+                this.cameraMode = kind === 'WIN' ? 'TOWER' : 'THIRD';
+                if (kind === 'WIN') {
                     sfx.playVictory();
                     this.showToast('Aurelia is free! Reach the waiting horse!');
-                    this.fireworks=[];
-                    const colors=[0xffd166,0xff4d6d,0x70e1ff,0xc084fc,0xffffff];
-                    for(let i=0;i<90;i++) {
-                        const mat=new THREE.MeshBasicMaterial({color:colors[i%colors.length]});
-                        const dot=new THREE.Mesh(new THREE.SphereGeometry(0.075,6,6),mat);
-                        dot.position.copy(this.rescueHorse.group.position).add(new THREE.Vector3((Math.random()-.5)*3,2+Math.random()*5,(Math.random()-.5)*3));
-                        this.hillGroup.add(dot); this.fireworks.push({mesh:dot,vel:new THREE.Vector3((Math.random()-.5)*3,2+Math.random()*4,(Math.random()-.5)*3),life:2.8});
+                    this.fireworks = [];
+                    const colors = [0xffd166, 0xff4d6d, 0x70e1ff, 0xc084fc, 0xffffff, 0x7cffb2];
+                    const towerHeight = DIFFICULTIES[this.difficultyKey].floors * CONSTANTS.FLOOR_HEIGHT;
+                    // Launch a series of colourful bursts high around the tower so they read clearly in Tower View.
+                    for (let i = 0; i < 210; i++) {
+                        const burst = Math.floor(i / 35);
+                        const a = Math.random() * Math.PI * 2;
+                        const radius = 5 + Math.random() * 13;
+                        const mat = new THREE.MeshBasicMaterial({ color: colors[i % colors.length], transparent: true, opacity: 1 });
+                        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.105, 7, 7), mat);
+                        dot.position.set(Math.cos(a) * radius, towerHeight + 8 + burst * 2.2 + Math.random() * 3, Math.sin(a) * radius);
+                        this.hillGroup.add(dot);
+                        const launch = new THREE.Vector3((Math.random() - .5) * 2.6, 1.8 + Math.random() * 4.2, (Math.random() - .5) * 2.6);
+                        this.fireworks.push({ mesh: dot, vel: launch, life: 3.8 + Math.random() * 0.8 });
                     }
                 } else {
                     sfx.playDeath();
-                    this.showToast(kind==='PRINCESS'?'The Balcony Monster has caught Princess Aurelia!':'The Balcony Monster has caught the hero!');
+                    this.showToast(kind === 'PRINCESS' ? 'The Balcony Monster has caught Princess Aurelia!' : 'The Balcony Monster has caught the hero!');
                 }
             }
 
             updateEnding(dt) {
-                const e=this.ending; if(!e) return;
-                e.time+=dt;
+                const e = this.ending; if (!e) return;
+                e.time += dt;
                 this.updateCamera(dt);
-                if(e.kind==='WIN') {
-                    for(const f of (this.fireworks||[])) {
-                        if(f.life>0){ f.life-=dt; f.vel.y-=4.5*dt; f.mesh.position.addScaledVector(f.vel,dt); f.mesh.material.opacity=Math.max(0,f.life/2.8); f.mesh.material.transparent=true; }
+                if (e.kind === 'WIN') {
+                    for (const f of (this.fireworks || [])) {
+                        if (f.life > 0) { f.life -= dt; f.vel.y -= 4.5 * dt; f.mesh.position.addScaledVector(f.vel, dt); f.mesh.material.opacity = Math.max(0, f.life / 2.8); f.mesh.material.transparent = true; }
                     }
-                    if(e.time>3.4 && !e.finished){ e.finished=true; this.triggerVictory(); }
+                    if (e.time > 4.8 && !e.finished) { e.finished = true; this.triggerVictory(); }
                     return;
                 }
-                const target=e.kind==='HERO'?this.player.mesh:(this.princess&&this.princess.group);
-                if(target && e.time<2.7) {
-                    const pull=Math.max(0,(e.time-0.55)/2.15);
-                    target.position.lerp(e.monsterOrigin||target.position,Math.min(1,pull*0.72));
-                    target.rotation.z=Math.sin(e.time*9)*0.28;
-                    const shrink=e.time<1.1?1:Math.max(0.08,1-(e.time-1.1)/1.6);
+                const target = e.kind === 'HERO' ? this.player.mesh : (this.princess && this.princess.group);
+                if (target && e.time < 2.7) {
+                    const pull = Math.max(0, (e.time - 0.55) / 2.15);
+                    target.position.lerp(e.monsterOrigin || target.position, Math.min(1, pull * 0.72));
+                    target.rotation.z = Math.sin(e.time * 9) * 0.28;
+                    const shrink = e.time < 1.1 ? 1 : Math.max(0.08, 1 - (e.time - 1.1) / 1.6);
                     target.scale.setScalar(shrink);
                 }
-                if(e.monster && e.monster.group) {
-                    e.monster.group.rotation.z=Math.sin(e.time*8)*0.12;
-                    e.monster.group.scale.setScalar(1+Math.sin(e.time*7)*0.035);
+                if (e.monster && e.monster.group) {
+                    e.monster.group.rotation.z = Math.sin(e.time * 8) * 0.12;
+                    e.monster.group.scale.setScalar(1 + Math.sin(e.time * 7) * 0.035);
                 }
-                if(e.time>3.1 && !e.finished) {
-                    e.finished=true;
-                    const screen=document.getElementById('gameover-screen');
-                    const heading=screen.querySelector('h2'); const message=screen.querySelector('p');
-                    heading.textContent=e.kind==='PRINCESS'?'THE PRINCESS HAS BEEN DEVOURED BY THE BM':'GAME OVER MAN';
-                    message.textContent=e.kind==='PRINCESS'?'Princess Aurelia was caught on the balcony. The Balcony Monster has devoured her.':'The Balcony Monster caught the hero. There was no escape.';
-                    this.state='GAMEOVER';
-                    const cfg=DIFFICULTIES[this.difficultyKey];
-                    document.getElementById('lose-floor').textContent=`${this.player.currentFloor+1} / ${cfg.floors}`;
-                    document.getElementById('lose-gems').textContent=`${this.gemsCollected} / ${this.totalGems}`;
+                if (e.time > 3.1 && !e.finished) {
+                    e.finished = true;
+                    const screen = document.getElementById('gameover-screen');
+                    const heading = screen.querySelector('h2'); const message = screen.querySelector('p');
+                    heading.textContent = e.kind === 'PRINCESS' ? 'THE PRINCESS HAS BEEN DEVOURED BY THE BM' : 'GAME OVER MAN';
+                    message.textContent = e.kind === 'PRINCESS' ? 'Princess Aurelia was caught on the balcony. The Balcony Monster has devoured her.' : 'The Balcony Monster caught the hero. There was no escape.';
+                    this.state = 'GAMEOVER';
+                    const cfg = DIFFICULTIES[this.difficultyKey];
+                    document.getElementById('lose-floor').textContent = `${this.player.currentFloor + 1} / ${cfg.floors}`;
+                    document.getElementById('lose-gems').textContent = `${this.gemsCollected} / ${this.totalGems}`;
                     document.getElementById('hud-overlay').classList.add('hidden');
                     screen.classList.remove('hidden');
                 }
@@ -5969,10 +6373,7 @@
                         this.setJoystickPlacement(btn.dataset.placement);
                     });
                 });
-
-                document.getElementById('btn-save-tm09').addEventListener('click', () => downloadHtmlSnapshot('tm10.html'));
-                document.getElementById('btn-save-pause').addEventListener('click', () => downloadHtmlSnapshot('tm10.html'));
-                document.getElementById('btn-debug-save').addEventListener('click', () => downloadHtmlSnapshot('tm10.html'));
+                document.getElementById('btn-save-pause').addEventListener('click', () => downloadHtmlSnapshot('tm12.html'));
                 document.getElementById('btn-refresh-latest').addEventListener('click', refreshLatestVersion);
                 document.getElementById('btn-start-game').addEventListener('click', () => this.startGame());
                 document.getElementById('btn-pause').addEventListener('click', () => this.pauseGame());
@@ -6019,4 +6420,5 @@
         };
     </script>
 </body>
+
 </html>
