@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cosmic Zen Garden VR</title>
+    <!-- Tailwind CSS for clean HUD styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- A-Frame for WebXR / 3D Scene -->
+    <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+    <!-- Tone.js for Procedural Ambient Synth & Chimes -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #090514;
+            user-select: none;
+        }
+
+        /* Hide default A-Frame VR button so we can use our custom styled HUD button */
+        .a-enter-vr {
+            display: none !important;
+        }
+
+        /* Custom Glassmorphism HUD */
+        .glass-panel {
+            background: rgba(18, 12, 36, 0.55);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.45);
+        }
+
+        .glass-btn {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .glass-btn:hover {
+            background: rgba(255, 255, 255, 0.18);
+            border-color: rgba(255, 255, 255, 0.35);
+            transform: translateY(-1px);
+        }
+
+        .glass-btn:active {
+            transform: translateY(0px);
+        }
+
+        /* Subtle pulse animation for sound indicator */
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); opacity: 0.8; }
+            50% { transform: scale(1.15); opacity: 0.3; }
+            100% { transform: scale(0.95); opacity: 0.8; }
+        }
+        .animate-pulse-ring {
+            animation: pulse-ring 3s infinite ease-in-out;
+        }
+    </style>
+
+    <script>
+        /**
+         * PROCEDURAL AUDIO ENGINE (Tone.js)
+         * Generates a warm ambient pad drone and pentatonic crystal chimes
+         */
+        class ZenAudioEngine {
+            constructor() {
+                this.initialized = false;
+                this.isPlaying = false;
+                this.droneSynth = null;
+                this.chimeSynth = null;
+                this.reverb = null;
+                this.droneLoop = null;
+                this.notes = ['C4', 'D4', 'E4', 'G4', 'A4', 'C5', 'D5', 'E5', 'G5'];
+            }
+
+            async init() {
+                if (this.initialized) return;
+                await Tone.start();
+
+                // Lush cosmic reverb
+                this.reverb = new Tone.Reverb({
+                    decay: 8,
+                    preDelay: 0.2,
+                    wet: 0.65
+                }).toDestination();
+
+                await this.reverb.generate();
+
+                // Warm ambient pad synth
+                this.droneSynth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: 'sine' },
+                    envelope: {
+                        attack: 3.5,
+                        decay: 2.0,
+                        sustain: 0.8,
+                        release: 4.5
+                    },
+                    volume: -18
+                }).connect(this.reverb);
+
+                // Crystal bell chime synth
+                this.chimeSynth = new Tone.PolySynth(Tone.FMSynth, {
+                    harmonicity: 3.5,
+                    modulationIndex: 10,
+                    oscillator: { type: 'sine' },
+                    envelope: {
+                        attack: 0.01,
+                        decay: 1.8,
+                        sustain: 0.05,
+                        release: 2.5
+                    },
+                    modulation: { type: 'triangle' },
+                    modulationEnvelope: {
+                        attack: 0.01,
+                        decay: 0.5,
+                        sustain: 0,
+                        release: 0.5
+                    },
+                    volume: -10
+                }).connect(this.reverb);
+
+                // Gentle evolving chord loop
+                const chords = [
+                    ['C3', 'G3', 'B3', 'E4'],
+                    ['A2', 'E3', 'G3', 'C4'],
+                    ['F2', 'C3', 'E3', 'A3'],
+                    ['G2', 'D3', 'F#3', 'B3']
+                ];
+                let chordIdx = 0;
+
+                this.droneLoop = new Tone.Loop((time) => {
+                    if (this.isPlaying) {
+                        const chord = chords[chordIdx % chords.length];
+                        this.droneSynth.triggerAttackRelease(chord, '4m', time);
+                        chordIdx++;
+                    }
+                }, '4m');
+
+                this.initialized = true;
+            }
+
+            async toggle() {
+                if (!this.initialized) {
+                    await this.init();
+                }
+
+                if (this.isPlaying) {
+                    this.isPlaying = false;
+                    Tone.Transport.stop();
+                    this.droneSynth.releaseAll();
+                } else {
+                    this.isPlaying = true;
+                    Tone.Transport.start();
+                    this.droneLoop.start(0);
+                }
+                return this.isPlaying;
+            }
+
+            playChime(noteIndex = null) {
+                if (!this.initialized || !this.isPlaying) return;
+                const note = noteIndex !== null 
+                    ? this.notes[noteIndex % this.notes.length] 
+                    : this.notes[Math.floor(Math.random() * this.notes.length)];
+                this.chimeSynth.triggerAttackRelease(note, '2n');
+            }
+        }
+
+        window.zenAudio = new ZenAudioEngine();
+
+        /**
+         * A-FRAME CUSTOM COMPONENTS
+         */
+
+        // 1. Procedural Sunset / Twilight Sky Dome Shader
+        AFRAME.registerComponent('sunset-sky', {
+            init: function () {
+                const vertexShader = `
+                    varying vec3 vWorldPosition;
+                    void main() {
+                        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+                        vWorldPosition = worldPosition.xyz;
+                        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+                    }
+                `;
+
+                const fragmentShader = `
+                    varying vec3 vWorldPosition;
+                    void main() {
+                        vec3 dir = normalize(vWorldPosition);
+                        float y = dir.y;
+
+                        // Twilight palette colors
+                        vec3 zenithColor = vec3(0.04, 0.02, 0.12);     // Deep cosmic indigo
+                        vec3 midSkyColor = vec3(0.22, 0.08, 0.34);     // Twilight violet
+                        vec3 horizonColor = vec3(0.92, 0.38, 0.28);    // Warm sunset coral/amber
+                        vec3 groundColor = vec3(0.05, 0.02, 0.09);     // Deep void below
+
+                        vec3 color;
+                        if (y >= 0.0) {
+                            float t1 = smoothstep(0.0, 0.25, y);
+                            float t2 = smoothstep(0.20, 0.85, y);
+                            color = mix(horizonColor, midSkyColor, t1);
+                            color = mix(color, zenithColor, t2);
+                        } else {
+                            float tDown = smoothstep(0.0, -0.4, y);
+                            color = mix(horizonColor * 0.6, groundColor, tDown);
+                        }
+
+                        // Subtle sun glow near horizon
+                        vec3 sunDir = normalize(vec3(0.0, 0.12, -1.0));
+                        float sunDot = max(dot(dir, sunDir), 0.0);
+                        float sunGlow = pow(sunDot, 16.0) * 0.45 + pow(sunDot, 120.0) * 0.8;
+                        color += vec3(1.0, 0.65, 0.35) * sunGlow;
+
+                        gl_FragColor = vec4(color, 1.0);
+                    }
+                `;
+
+                const skyMat = new THREE.ShaderMaterial({
+                    vertexShader: vertexShader,
+                    fragmentShader: fragmentShader,
+                    side: THREE.BackSide,
+                    depthWrite: false
+                });
+
+                const mesh = this.el.getObject3D('mesh');
+                if (mesh) {
+                    mesh.material = skyMat;
+                } else {
+                    this.el.addEventListener('object3dset', () => {
+                        this.el.getObject3D('mesh').material = skyMat;
+                    });
+                }
+            }
+        });
+
+        // 2. Gentle Floating & Bobbing Motion
+        AFRAME.registerComponent('float-motion', {
+            schema: {
+                speed: { type: 'number', default: 1.0 },
+                amplitude: { type: 'number', default: 0.25 },
+                rotSpeed: { type: 'number', default: 15 },
+                offset: { type: 'number', default: 0 }
+            },
+            init: function () {
+                this.initialY = this.el.object3D.position.y;
+                this.boostVelocity = 0;
+            },
+            tick: function (time, timeDelta) {
+                const t = (time / 1000) * this.data.speed + this.data.offset;
+                const dt = timeDelta / 1000;
+
+                // Apply interactive float boost decay
+                if (this.boostVelocity > 0.001) {
+                    this.initialY += this.boostVelocity * dt;
+                    this.boostVelocity *= 0.94;
+                } else {
+                    // Gently drift back towards original resting height
+                    const targetY = this.el.dataset.baseY ? parseFloat(this.el.dataset.baseY) : this.initialY;
+                    this.initialY += (targetY - this.initialY) * 0.015;
+                }
+
+                this.el.object3D.position.y = this.initialY + Math.sin(t) * this.data.amplitude;
+                this.el.object3D.rotation.y += THREE.MathUtils.degToRad(this.data.rotSpeed) * dt;
+            },
+            boost: function () {
+                this.boostVelocity = 1.6;
+            }
+        });
+
+        // 3. Interactive Resonant Crystal Behavior (Gaze Fuse, Mouse Click, VR Trigger)
+        AFRAME.registerComponent('zen-crystal', {
+            schema: {
+                noteIndex: { type: 'int', default: 0 }
+            },
+            init: function () {
+                this.palette = [
+                    { color: '#38bdf8', emissive: '#0284c7' }, // Cyan
+                    { color: '#f472b6', emissive: '#db2777' }, // Rose Pink
+                    { color: '#a78bfa', emissive: '#7c3aed' }, // Violet
+                    { color: '#fbbf24', emissive: '#d97706' }, // Amber Gold
+                    { color: '#34d399', emissive: '#059669' }  // Emerald
+                ];
+                this.colorIdx = this.data.noteIndex % this.palette.length;
+                this.el.dataset.baseY = this.el.object3D.position.y;
+
+                // Hover / Gaze feedback
+                this.el.addEventListener('mouseenter', () => {
+                    this.el.setAttribute('scale', '1.18 1.18 1.18');
+                    this.el.setAttribute('material', 'emissiveIntensity', 0.85);
+                });
+
+                this.el.addEventListener('mouseleave', () => {
+                    this.el.setAttribute('scale', '1 1 1');
+                    this.el.setAttribute('material', 'emissiveIntensity', 0.45);
+                });
+
+                // Activation (Click, Tap, Gaze Fuse, or VR Controller Trigger)
+                this.el.addEventListener('click', () => {
+                    this.activate();
+                });
+            },
+            activate: function () {
+                // Cycle color
+                this.colorIdx = (this.colorIdx + 1) % this.palette.length;
+                const nextTheme = this.palette[this.colorIdx];
+
+                this.el.setAttribute('material', {
+                    color: nextTheme.color,
+                    emissive: nextTheme.emissive,
+                    emissiveIntensity: 1.2
+                });
+
+                // Trigger chime sound
+                if (window.zenAudio) {
+                    window.zenAudio.playChime(this.data.noteIndex);
+                }
+
+                // Trigger upward float pulse
+                const floatComp = this.el.components['float-motion'];
+                if (floatComp) {
+                    floatComp.boost();
+                }
+
+                // Spawn expanding energy ring
+                this.spawnRipple(nextTheme.color);
+
+                // Reset high emissive glow smoothly
+                setTimeout(() => {
+                    this.el.setAttribute('material', 'emissiveIntensity', 0.55);
+                }, 400);
+            },
+            spawnRipple: function (color) {
+                const ring = document.createElement('a-ring');
+                const pos = this.el.object3D.position;
+                ring.setAttribute('position', `${pos.x} ${pos.y} ${pos.z}`);
+                ring.setAttribute('rotation', '-90 0 0');
+                ring.setAttribute('radius-inner', '0.2');
+                ring.setAttribute('radius-outer', '0.28');
+                ring.setAttribute('material', `color: ${color}; emissive: ${color}; emissiveIntensity: 1; transparent: true; opacity: 0.9; side: double`);
+                ring.setAttribute('animation__scale', 'property: scale; to: 6 6 6; dur: 1100; easing: easeOutQuad');
+                ring.setAttribute('animation__fade', 'property: material.opacity; to: 0; dur: 1100; easing: easeOutQuad');
+
+                this.el.sceneEl.appendChild(ring);
+                setTimeout(() => {
+                    if (ring.parentNode) ring.parentNode.removeChild(ring);
+                }, 1150);
+            }
+        });
+
+        // 4. Cosmic Dust / Fireflies Particle System
+        AFRAME.registerComponent('cosmic-particles', {
+            schema: {
+                count: { type: 'int', default: 140 },
+                radius: { type: 'number', default: 16 }
+            },
+            init: function () {
+                const count = this.data.count;
+                const geometry = new THREE.BufferGeometry();
+                const positions = new Float32Array(count * 3);
+                const colors = new Float32Array(count * 3);
+                this.phases = new Float32Array(count);
+
+                const colorOptions = [
+                    new THREE.Color('#fde68a'),
+                    new THREE.Color('#c4b5fd'),
+                    new THREE.Color('#7dd3fc'),
+                    new THREE.Color('#f9a8d4')
+                ];
+
+                for (let i = 0; i < count; i++) {
+                    const r = 2.5 + Math.random() * this.data.radius;
+                    const theta = Math.random() * Math.PI * 2;
+                    const y = 0.3 + Math.random() * 7.5;
+
+                    positions[i * 3] = Math.cos(theta) * r;
+                    positions[i * 3 + 1] = y;
+                    positions[i * 3 + 2] = Math.sin(theta) * r;
+
+                    const c = colorOptions[Math.floor(Math.random() * colorOptions.length)];
+                    colors[i * 3] = c.r;
+                    colors[i * 3 + 1] = c.g;
+                    colors[i * 3 + 2] = c.b;
+
+                    this.phases[i] = Math.random() * Math.PI * 2;
+                }
+
+                geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+                geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+                const material = new THREE.PointsMaterial({
+                    size: 0.14,
+                    vertexColors: true,
+                    transparent: true,
+                    opacity: 0.85,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                });
+
+                this.points = new THREE.Points(geometry, material);
+                this.el.setObject3D('mesh', this.points);
+            },
+            tick: function (time) {
+                if (!this.points) return;
+                const t = time * 0.0005;
+                const positions = this.points.geometry.attributes.position.array;
+                for (let i = 0; i < this.data.count; i++) {
+                    positions[i * 3 + 1] += Math.sin(t + this.phases[i]) * 0.0025;
+                }
+                this.points.geometry.attributes.position.needsUpdate = true;
+                this.points.rotation.y = t * 0.15;
+            }
+        });
+
+        // 5. Procedural Scene Generator (Zen Rocks, Rings, Crystals, Stars)
+        AFRAME.registerComponent('zen-garden-builder', {
+            init: function () {
+                const scene = this.el;
+
+                // A. Create Concentric Sand Ripples on the Floating Island
+                const rippleRadii = [2.4, 3.8, 5.2, 6.6];
+                rippleRadii.forEach((r, idx) => {
+                    const torus = document.createElement('a-torus');
+                    torus.setAttribute('position', '0 0.02 0');
+                    torus.setAttribute('rotation', '90 0 0');
+                    torus.setAttribute('radius', r);
+                    torus.setAttribute('radius-tubular', '0.025');
+                    torus.setAttribute('segments-tubular', '64');
+                    torus.setAttribute('material', `color: #4c3b6e; roughness: 0.9; metalness: 0.1; opacity: ${0.65 - idx * 0.1}; transparent: true`);
+                    scene.appendChild(torus);
+                });
+
+                // B. Create Stylized Zen Monolith Rocks
+                const rockConfigs = [
+                    { pos: '-4.2 0.5 -4.5', scale: '1.3 1.8 1.1', rot: '5 25 -8', color: '#2b243d' },
+                    { pos: '-4.9 0.3 -3.8', scale: '0.8 0.9 0.7', rot: '-4 60 6', color: '#352c4a' },
+                    { pos: '4.6 0.6 -3.8', scale: '1.5 2.1 1.2', rot: '-6 -35 5', color: '#262036' },
+                    { pos: '3.8 0.35 4.2', scale: '1.1 1.2 1.0', rot: '4 15 -4', color: '#312845' },
+                    { pos: '-3.6 0.4 4.4', scale: '1.2 1.4 0.9', rot: '-3 42 7', color: '#29223b' }
+                ];
+
+                rockConfigs.forEach(cfg => {
+                    const rock = document.createElement('a-dodecahedron');
+                    rock.setAttribute('position', cfg.pos);
+                    rock.setAttribute('scale', cfg.scale);
+                    rock.setAttribute('rotation', cfg.rot);
+                    rock.setAttribute('material', `color: ${cfg.color}; roughness: 0.85; flatShading: true`);
+                    rock.setAttribute('shadow', 'cast: true; receive: true');
+                    scene.appendChild(rock);
+                });
+
+                // C. Create Interactive Floating Crystals arranged around the garden
+                const crystalData = [
+                    { pos: '0 1.8 -4.2', color: '#38bdf8', emissive: '#0284c7', scale: '0.55 1.1 0.55', note: 0 },
+                    { pos: '-2.8 1.5 -2.8', color: '#f472b6', emissive: '#db2777', scale: '0.45 0.95 0.45', note: 1 },
+                    { pos: '2.8 1.6 -2.8', color: '#a78bfa', emissive: '#7c3aed', scale: '0.48 1.0 0.48', note: 2 },
+                    { pos: '-3.8 1.9 0.6', color: '#fbbf24', emissive: '#d97706', scale: '0.42 0.9 0.42', note: 3 },
+                    { pos: '3.8 1.7 0.8', color: '#34d399', emissive: '#059669', scale: '0.46 0.95 0.46', note: 4 },
+                    { pos: '-2.2 2.1 3.4', color: '#38bdf8', emissive: '#0284c7', scale: '0.4 0.85 0.4', note: 5 },
+                    { pos: '2.3 2.0 3.3', color: '#f472b6', emissive: '#db2777', scale: '0.44 0.9 0.44', note: 6 },
+                    { pos: '0 3.4 -6.5', color: '#fbbf24', emissive: '#d97706', scale: '0.75 1.5 0.75', note: 7 }
+                ];
+
+                crystalData.forEach((item, index) => {
+                    const crystal = document.createElement('a-octahedron');
+                    crystal.setAttribute('class', 'interactive');
+                    crystal.setAttribute('position', item.pos);
+                    crystal.setAttribute('scale', item.scale);
+                    crystal.setAttribute('material', `color: ${item.color}; emissive: ${item.emissive}; emissiveIntensity: 0.45; roughness: 0.15; metalness: 0.3; flatShading: true`);
+                    crystal.setAttribute('float-motion', `speed: ${0.9 + (index % 3) * 0.25}; amplitude: 0.22; rotSpeed: ${14 + index * 2}; offset: ${index * 1.1}`);
+                    crystal.setAttribute('zen-crystal', `noteIndex: ${item.note}`);
+                    crystal.setAttribute('shadow', 'cast: true');
+                    scene.appendChild(crystal);
+                });
+
+                // D. Distant Floating Mini-Islands for Depth & Parallax
+                const miniIslands = [
+                    { pos: '-16 3.5 -18', radius: 3.2, height: 4.5 },
+                    { pos: '18 5.0 -22', radius: 4.0, height: 6.0 },
+                    { pos: '0 7.5 -32', radius: 5.5, height: 8.0 },
+                    { pos: '-22 1.5 12', radius: 2.8, height: 3.8 }
+                ];
+
+                miniIslands.forEach((isl, idx) => {
+                    const wrapper = document.createElement('a-entity');
+                    wrapper.setAttribute('position', isl.pos);
+                    wrapper.setAttribute('float-motion', `speed: 0.4; amplitude: 0.5; rotSpeed: 2; offset: ${idx * 2}`);
+
+                    // Inverted cone rock base
+                    const cone = document.createElement('a-cone');
+                    cone.setAttribute('radius-bottom', '0.1');
+                    cone.setAttribute('radius-top', isl.radius);
+                    cone.setAttribute('height', isl.height);
+                    cone.setAttribute('segments-radial', '7');
+                    cone.setAttribute('material', 'color: #1f192e; roughness: 0.9; flatShading: true');
+                    wrapper.appendChild(cone);
+
+                    // Top glowing moss/sand cap
+                    const cap = document.createElement('a-cylinder');
+                    cap.setAttribute('position', `0 ${isl.height / 2 + 0.1} 0`);
+                    cap.setAttribute('radius', isl.radius * 0.98);
+                    cap.setAttribute('height', '0.25');
+                    cap.setAttribute('segments-radial', '7');
+                    cap.setAttribute('material', 'color: #3b2d54; roughness: 0.8; flatShading: true');
+                    wrapper.appendChild(cap);
+
+                    scene.appendChild(wrapper);
+                });
+
+                // E. Upper Twilight Starfield
+                const starGeo = new THREE.BufferGeometry();
+                const starCount = 450;
+                const starPos = new Float32Array(starCount * 3);
+                for (let i = 0; i < starCount; i++) {
+                    const theta = Math.random() * Math.PI * 2;
+                    const phi = Math.acos(Math.random() * 0.85 + 0.15); // Upper hemisphere
+                    const r = 75;
+                    starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+                    starPos[i * 3 + 1] = r * Math.cos(phi);
+                    starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+                }
+                starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+                const starMat = new THREE.PointsMaterial({
+                    color: 0xffffff,
+                    size: 0.35,
+                    transparent: true,
+                    opacity: 0.75
+                });
+                const starField = new THREE.Points(starGeo, starMat);
+                scene.object3D.add(starField);
+            }
+        });
+    </script>
+</head>
+<body>
+
+    <!-- HUD OVERLAY (2D Desktop & Mobile Interface) -->
+    <div id="hud-overlay" class="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-4 sm:p-6">
+        
+        <!-- Top Bar: Title & Sound Toggle -->
+        <div class="flex items-start justify-between gap-4">
+            <div class="glass-panel rounded-2xl px-4 py-3 sm:px-5 sm:py-3.5 pointer-events-auto max-w-xs sm:max-w-md">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_10px_#fbbf24]"></span>
+                    <h1 class="text-white font-semibold text-base sm:text-lg tracking-wide">Cosmic Zen Garden</h1>
+                </div>
+                <p class="text-slate-300 text-xs sm:text-sm mt-1 leading-relaxed">
+                    Look, drag, or use <span class="text-amber-300 font-medium">WASD</span> to explore. Click or gaze at crystals to resonate chimes.
+                </p>
+            </div>
+
+            <!-- Audio Toggle Button -->
+            <button id="audio-toggle-btn" aria-label="Toggle Ambient Sound" class="glass-panel glass-btn pointer-events-auto rounded-2xl px-4 py-3 flex items-center gap-2.5 text-white text-xs sm:text-sm font-medium cursor-pointer">
+                <div class="relative flex items-center justify-center w-5 h-5">
+                    <span id="audio-pulse" class="hidden absolute inset-0 rounded-full bg-cyan-400 animate-pulse-ring"></span>
+                    <!-- Sound Off Icon -->
+                    <svg id="icon-sound-off" class="w-5 h-5 text-slate-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+                    </svg>
+                    <!-- Sound On Icon -->
+                    <svg id="icon-sound-on" class="hidden w-5 h-5 text-cyan-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                    </svg>
+                </div>
+                <span id="audio-label">Sound: Off</span>
+            </button>
+        </div>
+
+        <!-- Custom Toast / Status Notification Box (Replaces alert) -->
+        <div id="status-toast" class="hidden self-center glass-panel rounded-full px-5 py-2.5 text-amber-200 text-xs sm:text-sm font-medium transition-opacity duration-300">
+            WebXR headset not detected — using 360° interactive browser view.
+        </div>
+
+        <!-- Bottom Bar: Controls Hint & Enter VR CTA -->
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
+            <!-- Quick Interaction Pills -->
+            <div class="glass-panel rounded-full px-4 py-2 text-slate-300 text-xs flex items-center gap-3">
+                <span class="flex items-center gap-1.5">
+                    <kbd class="px-1.5 py-0.5 bg-white/10 rounded text-[10px] text-white">Drag / Touch</kbd> Look
+                </span>
+                <span class="text-white/20">|</span>
+                <span class="flex items-center gap-1.5">
+                    <kbd class="px-1.5 py-0.5 bg-white/10 rounded text-[10px] text-white">Click / Gaze</kbd> Chime
+                </span>
+            </div>
+
+            <!-- Enter VR Button -->
+            <button id="enter-vr-btn" class="pointer-events-auto rounded-full px-6 py-3 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 hover:from-indigo-400 hover:via-purple-400 hover:to-pink-400 text-white font-medium text-sm shadow-[0_0_25px_rgba(168,85,247,0.45)] transition-all transform hover:scale-105 active:scale-95 flex items-center gap-2.5 cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                </svg>
+                <span>Enter VR</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- A-FRAME 3D / WEBXR SCENE -->
+    <a-scene 
+        id="zen-scene"
+        zen-garden-builder
+        renderer="antialias: true; colorManagement: true; toneMapping: ACESFilmic; exposure: 1.05"
+        fog="type: exponential; color: #241038; density: 0.016"
+        cursor="rayOrigin: mouse; fuse: false"
+        raycaster="objects: .interactive">
+
+        <!-- Custom Shader Sunset Sky -->
+        <a-sphere radius="120" sunset-sky></a-sphere>
+
+        <!-- Atmospheric & Directional Sunset Lighting -->
+        <a-light type="ambient" color="#6d4c9c" intensity="0.65"></a-light>
+        <a-light type="hemisphere" color="#ff9e7d" groundColor="#1e1333" intensity="0.7"></a-light>
+        <a-light type="directional" position="0 6 -18" color="#ffb07c" intensity="1.35" castShadow="true"></a-light>
+        <!-- Central Soft Warm Pool Glow -->
+        <a-light type="point" position="0 1.2 0" color="#38bdf8" intensity="0.9" distance="10"></a-light>
+
+        <!-- Main Floating Island Sanctuary -->
+        <a-entity id="main-island">
+            <!-- Top Zen Sand Deck -->
+            <a-cylinder 
+                position="0 -0.25 0" 
+                radius="8.5" 
+                height="0.5" 
+                segments-radial="36"
+                material="color: #2f2547; roughness: 0.92; metalness: 0.05"
+                receiveShadow="true">
+            </a-cylinder>
+
+            <!-- Glowing Rim Trim -->
+            <a-torus 
+                position="0 -0.02 0" 
+                rotation="90 0 0" 
+                radius="8.5" 
+                radius-tubular="0.04" 
+                segments-tubular="64"
+                material="color: #a78bfa; emissive: #7c3aed; emissiveIntensity: 0.6">
+            </a-torus>
+
+            <!-- Underside Tapered Island Rock -->
+            <a-cone 
+                position="0 -4.5 0" 
+                radius-bottom="0.4" 
+                radius-top="8.3" 
+                height="8.0" 
+                segments-radial="14"
+                material="color: #191229; roughness: 0.95; flatShading: true">
+            </a-cone>
+
+            <!-- Center Luminous Meditation Pool -->
+            <a-circle 
+                position="0 0.015 0" 
+                rotation="-90 0 0" 
+                radius="1.65" 
+                segments="32"
+                material="color: #0ea5e9; emissive: #0284c7; emissiveIntensity: 0.55; roughness: 0.1; metalness: 0.8">
+            </a-circle>
+
+            <!-- Sacred Torii / Zen Archway Framing the Sunset -->
+            <a-entity position="0 0 -7.2">
+                <!-- Left Pillar -->
+                <a-cylinder position="-1.8 1.9 0" radius="0.14" height="3.8" material="color: #1e162e; roughness: 0.7"></a-cylinder>
+                <!-- Right Pillar -->
+                <a-cylinder position="1.8 1.9 0" radius="0.14" height="3.8" material="color: #1e162e; roughness: 0.7"></a-cylinder>
+                <!-- Top Lintel Beam -->
+                <a-box position="0 3.75 0" width="4.8" height="0.22" depth="0.32" material="color: #2a1f3d; roughness: 0.6"></a-box>
+                <!-- Secondary Crossbeam -->
+                <a-box position="0 3.15 0" width="4.1" height="0.14" depth="0.22" material="color: #2a1f3d; roughness: 0.6"></a-box>
+                <!-- Subtle Glowing Accent on Arch -->
+                <a-box position="0 3.88 0" width="4.6" height="0.04" depth="0.28" material="color: #f472b6; emissive: #db2777; emissiveIntensity: 0.8"></a-box>
+            </a-entity>
+        </a-entity>
+
+        <!-- Ambient Floating Particles -->
+        <a-entity cosmic-particles="count: 150; radius: 14"></a-entity>
+
+        <!-- PLAYER RIG (Camera + Gaze Reticle + VR Hand Controllers) -->
+        <a-entity id="rig" position="0 0 2.5">
+            <a-camera 
+                id="player-camera"
+                position="0 1.6 0" 
+                look-controls="pointerLockEnabled: false" 
+                wasd-controls="acceleration: 18">
+                
+                <!-- Gaze-based Fuse Cursor (Works seamlessly in Mobile Cardboard / Headsets without controllers) -->
+                <a-entity 
+                    cursor="fuse: true; fuseTimeout: 1200"
+                    position="0 0 -1"
+                    geometry="primitive: ring; radiusInner: 0.012; radiusOuter: 0.02"
+                    material="color: #ffffff; shader: flat; opacity: 0.75"
+                    animation__fusing="property: scale; startEvents: fusing; easing: easeInCubic; dur: 1200; from: 1 1 1; to: 0.25 0.25 0.25"
+                    animation__reset="property: scale; startEvents: mouseleave; easing: easeOutCubic; dur: 200; to: 1 1 1"
+                    animation__click="property: scale; startEvents: click; easing: easeOutElastic; dur: 400; from: 0.25 0.25 0.25; to: 1 1 1"
+                    raycaster="objects: .interactive">
+                </a-entity>
+            </a-camera>
+
+            <!-- VR Hand Controllers with Laser Raycasters -->
+            <a-entity 
+                id="left-hand" 
+                laser-controls="hand: left" 
+                raycaster="objects: .interactive; far: 25" 
+                line="color: #38bdf8; opacity: 0.75">
+            </a-entity>
+            <a-entity 
+                id="right-hand" 
+                laser-controls="hand: right" 
+                raycaster="objects: .interactive; far: 25" 
+                line="color: #f472b6; opacity: 0.75">
+            </a-entity>
+        </a-entity>
+
+    </a-scene>
+
+    <!-- UI & INTERACTION CONTROLLER SCRIPT -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const sceneEl = document.getElementById('zen-scene');
+            const audioBtn = document.getElementById('audio-toggle-btn');
+            const audioLabel = document.getElementById('audio-label');
+            const audioPulse = document.getElementById('audio-pulse');
+            const iconSoundOff = document.getElementById('icon-sound-off');
+            const iconSoundOn = document.getElementById('icon-sound-on');
+            const enterVrBtn = document.getElementById('enter-vr-btn');
+            const statusToast = document.getElementById('status-toast');
+            const hudOverlay = document.getElementById('hud-overlay');
+
+            // Helper to display non-blocking notifications
+            let toastTimeout;
+            function showToast(message) {
+                statusToast.textContent = message;
+                statusToast.classList.remove('hidden');
+                clearTimeout(toastTimeout);
+                toastTimeout = setTimeout(() => {
+                    statusToast.classList.add('hidden');
+                }, 4000);
+            }
+
+            // Toggle Ambient Procedural Audio
+            async function handleAudioToggle() {
+                try {
+                    const isPlaying = await window.zenAudio.toggle();
+                    if (isPlaying) {
+                        audioLabel.textContent = 'Sound: On';
+                        iconSoundOff.classList.add('hidden');
+                        iconSoundOn.classList.remove('hidden');
+                        audioPulse.classList.remove('hidden');
+                        // Play a welcoming chime
+                        window.zenAudio.playChime(0);
+                    } else {
+                        audioLabel.textContent = 'Sound: Off';
+                        iconSoundOn.classList.add('hidden');
+                        iconSoundOff.classList.remove('hidden');
+                        audioPulse.classList.add('hidden');
+                    }
+                } catch (err) {
+                    console.error('Audio initialization failed:', err);
+                    showToast('Tap again to enable browser audio.');
+                }
+            }
+
+            audioBtn.addEventListener('click', handleAudioToggle);
+
+            // Enter WebXR / VR Mode
+            enterVrBtn.addEventListener('click', async () => {
+                // Automatically start soothing audio if not already active
+                if (!window.zenAudio.isPlaying) {
+                    await handleAudioToggle();
+                }
+
+                try {
+                    if (sceneEl && sceneEl.enterVR) {
+                        await sceneEl.enterVR();
+                    } else {
+                        showToast('WebXR not supported on this device — enjoy 360° desktop mode.');
+                    }
+                } catch (err) {
+                    console.warn('VR entry fallback:', err);
+                    showToast('No VR headset detected — using 360° interactive view.');
+                }
+            });
+
+            // Hide 2D HUD when actively inside an immersive VR headset session
+            sceneEl.addEventListener('enter-vr', () => {
+                if (AFRAME.utils.device.checkHeadsetConnected()) {
+                    hudOverlay.classList.add('hidden');
+                }
+            });
+
+            sceneEl.addEventListener('exit-vr', () => {
+                hudOverlay.classList.remove('hidden');
+            });
+        });
+    </script>
+</body>
+</html>
