@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quest 3 WebXR — Hello &amp; World Papers</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,600;0,700;1,500&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #0f172a;
+      color: #f8fafc;
+      user-select: none;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D / WebXR Viewport -->
+  <div id="canvas-container"></div>
+
+  <!-- Top Status & Quick Instructions Overlay -->
+  <div class="fixed top-4 left-4 right-4 z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 pointer-events-none">
+    <div class="glass-panel rounded-2xl px-4 py-3 shadow-xl pointer-events-auto max-w-md">
+      <div class="flex items-center gap-2.5">
+        <span id="xr-status-dot" class="inline-block w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+        <h1 class="text-sm sm:text-base font-semibold tracking-tight text-white">
+          Quest 3 WebXR — Dual Paper Reader
+        </h1>
+      </div>
+      <p id="xr-status-text" class="text-xs text-slate-300 mt-1 leading-relaxed">
+        Checking WebXR headset support... Drag to orbit &amp; scroll to zoom in Desktop Preview.
+      </p>
+    </div>
+
+    <!-- Desktop Preview Camera & Paper Angle Helpers -->
+    <div class="glass-panel rounded-2xl p-2 flex flex-wrap items-center gap-2 shadow-xl pointer-events-auto">
+      <button id="btn-reset-view" class="px-3 py-2 text-xs font-medium rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 transition border border-slate-700">
+        Reset Camera
+      </button>
+      <button id="btn-flip-papers" class="px-3 py-2 text-xs font-medium rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 transition border border-slate-700">
+        Inspect Back / Front
+      </button>
+    </div>
+  </div>
+
+  <!-- Bottom Action Bar (Enter VR / Enter Passthrough MR / Help) -->
+  <div class="fixed bottom-5 left-4 right-4 z-10 flex flex-col items-center justify-center gap-3 pointer-events-none">
+    <!-- Warning Banner for HTTP vs HTTPS requirement on Quest Browser -->
+    <div id="https-warning" class="hidden glass-panel rounded-xl px-4 py-2 text-xs text-amber-300 border-amber-500/40 max-w-lg text-center pointer-events-auto">
+      Note: Meta Quest Browser requires <strong>HTTPS</strong> (or localhost via ADB) for WebXR sessions.
+    </div>
+
+    <div class="glass-panel rounded-2xl p-2.5 flex flex-wrap items-center justify-center gap-3 shadow-2xl pointer-events-auto">
+      <button id="btn-enter-vr" disabled class="px-5 py-3 rounded-xl font-semibold text-sm bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-700 disabled:text-slate-400 text-white shadow-lg shadow-indigo-600/25 transition flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 8a2 2 0 012-2h14a2 2 0 012 2v6a2 2 0 01-2 2h-3.382a1 1 0 00-.894.553l-.448.894a1 1 0 01-1.788 0l-.448-.894A1 1 0 009.382 16H5a2 2 0 01-2-2V8z" />
+          <circle cx="8.5" cy="11" r="1.5" />
+          <circle cx="15.5" cy="11" r="1.5" />
+        </svg>
+        <span id="btn-enter-vr-label">Enter VR (Quest 3)</span>
+      </button>
+
+      <button id="btn-enter-ar" class="hidden px-4 py-3 rounded-xl font-semibold text-sm bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/25 transition flex items-center gap-2 cursor-pointer">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+        </svg>
+        <span>Enter Passthrough (MR)</span>
+      </button>
+
+      <button id="btn-toggle-guide" class="px-4 py-3 rounded-xl font-medium text-sm bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+        Quest 3 Guide
+      </button>
+    </div>
+  </div>
+
+  <!-- Collapsible Quest 3 Usage Guide Modal -->
+  <div id="guide-modal" class="hidden fixed inset-0 z-20 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div class="glass-panel rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-700/80">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-bold text-white">How to Use on Meta Quest 3</h2>
+        <button id="btn-close-guide" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300">
+          ✕
+        </button>
+      </div>
+      <div class="space-y-3 text-sm text-slate-300 leading-relaxed">
+        <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800">
+          <p class="font-semibold text-indigo-300 mb-1">1. Open in Meta Quest Browser</p>
+          <p>Host or open this page over <strong>HTTPS</strong> (or port-forward via USB/ADB) inside your Quest 3 headset.</p>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800">
+          <p class="font-semibold text-indigo-300 mb-1">2. Pick Up Your Touch Plus Controllers</p>
+          <p>Tap <strong>Enter VR (Quest 3)</strong> or <strong>Enter Passthrough (MR)</strong> to see your physical room around you.</p>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800">
+          <p class="font-semibold text-indigo-300 mb-1">3. Read Both Sheets Naturally</p>
+          <ul class="list-disc list-inside space-y-1 mt-1 text-slate-300">
+            <li><strong>Left Hand:</strong> Holds a crisp sheet printed with <span class="text-white font-semibold">"Hello"</span>.</li>
+            <li><strong>Right Hand:</strong> Holds a crisp sheet printed with <span class="text-white font-semibold">"World"</span>.</li>
+            <li><strong>Trigger / Grip Press:</strong> Gently tilts the paper closer toward your eyes for effortless reading.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="mt-5 flex justify-end">
+        <button id="btn-done-guide" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold">
+          Got It
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Three.js & OrbitControls via ES Module Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. SCENE, CAMERA & HIGH-FPS RENDERER SETUP (Optimized for Quest 3 90/120Hz)
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    // Soft studio atmosphere for VR mode (cleared dynamically in Passthrough AR)
+    const vrBackgroundColor = new THREE.Color(0x111827);
+    scene.background = vrBackgroundColor;
+    scene.fog = new THREE.FogExp2(0x111827, 0.045);
+
+    const camera = new THREE.PerspectiveCamera(
+      55,
+      window.innerWidth / window.innerHeight,
+      0.05,
+      60
+    );
+    // Comfortable desktop camera angle looking directly at the two held papers
+    const defaultCamPos = new THREE.Vector3(0, 1.48, 0.62);
+    const defaultCamTarget = new THREE.Vector3(0, 1.24, -0.25);
+    camera.position.copy(defaultCamPos);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      powerPreference: 'high-performance'
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.xr.enabled = true;
+    // Use local-floor so standing/seated eye height matches real-world Quest 3 guardian floor
+    renderer.xr.setReferenceSpaceType('local-floor');
+
+    container.appendChild(renderer.domElement);
+
+    // Desktop OrbitControls for inspecting the two papers outside the headset
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.copy(defaultCamTarget);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.minDistance = 0.25;
+    controls.maxDistance = 3.5;
+    controls.update();
+
+    // =========================================================================
+    // 2. CLEAN LIGHTING & MINIMAL HIGH-FPS VR ENVIRONMENT
+    // =========================================================================
+    const hemiLight = new THREE.HemisphereLight(0xf8fafc, 0x334155, 1.15);
+    hemiLight.position.set(0, 4, 0);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.35);
+    dirLight.position.set(1.5, 3.2, 2.0);
+    scene.add(dirLight);
+
+    const fillLight = new THREE.DirectionalLight(0xc7d2fe, 0.45);
+    fillLight.position.set(-1.5, 1.8, -1.5);
+    scene.add(fillLight);
+
+    // Environment group (hidden automatically when Quest 3 Passthrough MR is active)
+    const vrEnvironmentGroup = new THREE.Group();
+    scene.add(vrEnvironmentGroup);
+
+    // Subtle circular studio floor + crisp reference grid
+    const floorGeo = new THREE.CircleGeometry(14, 64);
+    const floorMat = new THREE.MeshStandardMaterial({
+      color: 0x1e293b,
+      roughness: 0.88,
+      metalness: 0.05
+    });
+    const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+    floorMesh.rotation.x = -Math.PI / 2;
+    floorMesh.position.y = 0;
+    vrEnvironmentGroup.add(floorMesh);
+
+    const gridHelper = new THREE.GridHelper(16, 32, 0x475569, 0x334155);
+    gridHelper.position.y = 0.002;
+    vrEnvironmentGroup.add(gridHelper);
+
+    // Subtle standing position ring on the floor
+    const ringGeo = new THREE.RingGeometry(0.42, 0.445, 48);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x6366f1,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.5
+    });
+    const standingRing = new THREE.Mesh(ringGeo, ringMat);
+    standingRing.rotation.x = -Math.PI / 2;
+    standingRing.position.y = 0.004;
+    vrEnvironmentGroup.add(standingRing);
+
+    // =========================================================================
+    // 3. HIGH-RESOLUTION PROCEDURAL PAPER TEXTURES ("Hello" & "World")
+    // =========================================================================
+    /**
+     * Generates a crisp, realistic 1024x1326 (US Letter aspect) canvas texture
+     * with subtle paper grain fibers, clean ruled lines, corner punch/margin detail,
+     * and bold high-contrast typography.
+     */
+    function createPaperTexture({ word, subtitle, sideLabel, accentColor, isBack = false }) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 1326;
+      const ctx = canvas.getContext('2d');
+
+      // 1. Warm off-white cotton paper base
+      const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+      grad.addColorStop(0, '#fdfcf8');
+      grad.addColorStop(0.5, '#faf7f0');
+      grad.addColorStop(1, '#f3efe4');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // 2. Subtle organic paper fiber speckles for realism at close Quest 3 resolution
+      for (let i = 0; i < 4500; i++) {
+        const x = Math.random() * canvas.width;
+        const y = Math.random() * canvas.height;
+        const size = Math.random() * 1.8 + 0.4;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(180, 170, 155, 0.14)' : 'rgba(255, 255, 255, 0.35)';
+        ctx.fillRect(x, y, size, size);
+      }
+
+      // 3. Crisp outer editorial frame border
+      const pad = 54;
+      ctx.strokeStyle = 'rgba(30, 41, 59, 0.22)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(pad, pad, canvas.width - pad * 2, canvas.height - pad * 2);
+
+      // Inner hairline border
+      ctx.strokeStyle = accentColor;
+      ctx.globalAlpha = 0.35;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(pad + 14, pad + 14, canvas.width - (pad + 14) * 2, canvas.height - (pad + 14) * 2);
+      ctx.globalAlpha = 1.0;
+
+      if (!isBack) {
+        // 4. Top header badge (LEFT HAND / RIGHT HAND)
+        ctx.fillStyle = accentColor;
+        ctx.font = '700 28px Inter, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(sideLabel.toUpperCase(), canvas.width / 2, 145);
+
+        // Decorative divider under header
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.14)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(220, 175);
+        ctx.lineTo(canvas.width - 220, 175);
+        ctx.stroke();
+
+        // 5. Subtle horizontal stationery lines above and below main word
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+        ctx.lineWidth = 2;
+        for (let y = 300; y <= 1040; y += 74) {
+          if (y >= 540 && y <= 780) continue; // Keep center crystal clear for main word
+          ctx.beginPath();
+          ctx.moveTo(130, y);
+          ctx.lineTo(canvas.width - 130, y);
+          ctx.stroke();
+        }
+
+        // 6. Primary Hero Word ("Hello" or "World")
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '700 225px Georgia, "Times New Roman", serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(word, canvas.width / 2, canvas.height / 2 - 10);
+
+        // Subtle accent underline beneath the word
+        ctx.fillStyle = accentColor;
+        ctx.fillRect(canvas.width / 2 - 150, canvas.height / 2 + 125, 300, 8);
+
+        // 7. Footer caption
+        ctx.fillStyle = '#475569';
+        ctx.font = '500 30px Inter, system-ui, sans-serif';
+        ctx.fillText(subtitle, canvas.width / 2, canvas.height - 125);
+      } else {
+        // Realistic back side of the sheet (subtle watermark + faint bleed-through)
+        ctx.save();
+        ctx.globalAlpha = 0.08;
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '700 180px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.translate(canvas.width / 2, canvas.height / 2);
+        ctx.scale(-1, 1); // Mirrored ink bleed-through effect
+        ctx.fillText(word, 0, 0);
+        ctx.restore();
+
+        ctx.fillStyle = 'rgba(100, 116, 139, 0.45)';
+        ctx.font = '600 26px Inter, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('QUEST 3 WEBXR • STATIONERY SHEET', canvas.width / 2, canvas.height / 2 + 260);
+      }
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      texture.needsUpdate = true;
+      return texture;
+    }
+
+    // =========================================================================
+    // 4. BUILD REALISTIC 3D PAPER SHEETS & ERGONOMIC CONTROLLER GRIP HOLDERS
+    // =========================================================================
+    /**
+     * Builds a realistic sheet of paper with subtle thickness (BoxGeometry),
+     * distinct front/back textures, subtle natural paper curvature illusion via bevel/frame,
+     * and an ergonomic pinch/grip tab at the bottom edge where the user's hand holds it.
+     */
+    function createHeldPaperAssembly({ word, subtitle, sideLabel, accentColor, handedness }) {
+      const assembly = new THREE.Group();
+
+      // Physical dimensions in meters (~21cm x 27cm, natural handheld sheet size)
+      const paperWidth = 0.215;
+      const paperHeight = 0.278;
+      const paperThickness = 0.0014;
+
+      const frontTex = createPaperTexture({
+        word,
+        subtitle,
+        sideLabel,
+        accentColor,
+        isBack: false
+      });
+      const backTex = createPaperTexture({
+        word,
+        subtitle,
+        sideLabel,
+        accentColor,
+        isBack: true
+      });
+
+      const edgeMat = new THREE.MeshStandardMaterial({
+        color: 0xe7e2d5,
+        roughness: 0.9
+      });
+
+      const frontMat = new THREE.MeshStandardMaterial({
+        map: frontTex,
+        roughness: 0.82,
+        metalness: 0.02
+      });
+
+      const backMat = new THREE.MeshStandardMaterial({
+        map: backTex,
+        roughness: 0.86,
+        metalness: 0.02
+      });
+
+      // BoxGeometry material order: [+x, -x, +y, -y, +z (Front), -z (Back)]
+      const paperMaterials = [
+        edgeMat,
+        edgeMat,
+        edgeMat,
+        edgeMat,
+        frontMat,
+        backMat
+      ];
+
+      const paperGeo = new THREE.BoxGeometry(paperWidth, paperHeight, paperThickness);
+      const paperMesh = new THREE.Mesh(paperGeo, paperMaterials);
+
+      // Anchor the paper so the user holds it near the lower-inner corner/bottom edge,
+      // letting the full text sit cleanly above the controller without occlusion!
+      const innerOffsetX = handedness === 'left' ? -0.025 : 0.025;
+      paperMesh.position.set(innerOffsetX, paperHeight * 0.48, -0.025);
+
+      // Ergonomic reading tilt: angled back and slightly inward toward the user's gaze
+      const inwardYaw = handedness === 'left' ? 0.24 : -0.24;
+      const tiltBackPitch = -0.36;
+      const naturalRoll = handedness === 'left' ? -0.06 : 0.06;
+
+      const paperPivot = new THREE.Group();
+      paperPivot.rotation.set(tiltBackPitch, inwardYaw, naturalRoll);
+      paperPivot.add(paperMesh);
+      assembly.add(paperPivot);
+
+      // Subtle, sleek Touch Plus controller grip indicator + thumb pinch clip
+      // so the user has clear spatial grounding of their controller grip in VR
+      const gripGroup = new THREE.Group();
+
+      const handleGeo = new THREE.CylinderGeometry(0.016, 0.02, 0.105, 20);
+      const handleMat = new THREE.MeshStandardMaterial({
+        color: 0x1e293b,
+        roughness: 0.45,
+        metalness: 0.25
+      });
+      const handleMesh = new THREE.Mesh(handleGeo, handleMat);
+      handleMesh.rotation.x = Math.PI * 0.36;
+      handleMesh.position.set(0, -0.02, 0.03);
+      gripGroup.add(handleMesh);
+
+      // Accent ring around top of controller handle
+      const ringGeo = new THREE.TorusGeometry(0.019, 0.0022, 12, 28);
+      const ringMat = new THREE.MeshBasicMaterial({ color: accentColor });
+      const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+      ringMesh.rotation.x = Math.PI * 0.86;
+      ringMesh.position.set(0, 0.002, -0.012);
+      gripGroup.add(ringMesh);
+
+      assembly.add(gripGroup);
+
+      return {
+        assembly,
+        paperPivot,
+        baseRotation: new THREE.Euler(tiltBackPitch, inwardYaw, naturalRoll),
+        zoomedIn: false
+      };
+    }
+
+    const leftPaperObj = createHeldPaperAssembly({
+      word: 'Hello',
+      subtitle: 'Left Controller • Sheet 01',
+      sideLabel: 'Left Hand',
+      accentColor: '#4f46e5',
+      handedness: 'left'
+    });
+
+    const rightPaperObj = createHeldPaperAssembly({
+      word: 'World',
+      subtitle: 'Right Controller • Sheet 02',
+      sideLabel: 'Right Hand',
+      accentColor: '#059669',
+      handedness: 'right'
+    });
+
+    // =========================================================================
+    // 5. DESKTOP PREVIEW RIG & WEBXR CONTROLLER ATTACHMENT
+    // =========================================================================
+    // When NOT in an active VR session, show both papers in a natural virtual
+    // two-handed pose so the user can inspect them immediately in 3D on desktop/mobile.
+    const desktopHandsPreviewGroup = new THREE.Group();
+    scene.add(desktopHandsPreviewGroup);
+
+    const desktopLeftSlot = new THREE.Group();
+    desktopLeftSlot.position.set(-0.175, 1.15, -0.25);
+    desktopHandsPreviewGroup.add(desktopLeftSlot);
+
+    const desktopRightSlot = new THREE.Group();
+    desktopRightSlot.position.set(0.175, 1.15, -0.25);
+    desktopHandsPreviewGroup.add(desktopRightSlot);
+
+    // Attach papers initially to the desktop preview slots
+    desktopLeftSlot.add(leftPaperObj.assembly);
+    desktopRightSlot.add(rightPaperObj.assembly);
+
+    // Setup WebXR Controllers (0 and 1) and map dynamically via `connected` handedness
+    const xrControllers = [renderer.xr.getController(0), renderer.xr.getController(1)];
+    const controllerHandMap = new Map();
+
+    xrControllers.forEach((controller) => {
+      scene.add(controller);
+
+      controller.addEventListener('connected', (event) => {
+        const handedness = event.data?.handedness;
+        controllerHandMap.set(controller, handedness);
+
+        if (handedness === 'left') {
+          controller.add(leftPaperObj.assembly);
+          leftPaperObj.assembly.position.set(0, 0, 0);
+        } else if (handedness === 'right') {
+          controller.add(rightPaperObj.assembly);
+          rightPaperObj.assembly.position.set(0, 0, 0);
+        }
+      });
+
+      controller.addEventListener('disconnected', () => {
+        const handedness = controllerHandMap.get(controller);
+        controllerHandMap.delete(controller);
+
+        // Return paper to desktop preview slot when controller disconnects
+        if (handedness === 'left') {
+          desktopLeftSlot.add(leftPaperObj.assembly);
+        } else if (handedness === 'right') {
+          desktopRightSlot.add(rightPaperObj.assembly);
+        }
+      });
+
+      // Trigger or Squeeze brings that hand's paper slightly closer/flatter to read easily
+      controller.addEventListener('selectstart', () => {
+        const h = controllerHandMap.get(controller);
+        if (h === 'left') leftPaperObj.zoomedIn = true;
+        if (h === 'right') rightPaperObj.zoomedIn = true;
+      });
+      controller.addEventListener('selectend', () => {
+        const h = controllerHandMap.get(controller);
+        if (h === 'left') leftPaperObj.zoomedIn = false;
+        if (h === 'right') rightPaperObj.zoomedIn = false;
+      });
+      controller.addEventListener('squeezestart', () => {
+        const h = controllerHandMap.get(controller);
+        if (h === 'left') leftPaperObj.zoomedIn = true;
+        if (h === 'right') rightPaperObj.zoomedIn = true;
+      });
+      controller.addEventListener('squeezeend', () => {
+        const h = controllerHandMap.get(controller);
+        if (h === 'left') leftPaperObj.zoomedIn = false;
+        if (h === 'right') rightPaperObj.zoomedIn = false;
+      });
+    });
+
+    // =========================================================================
+    // 6. WEBXR SESSION MANAGEMENT (VR + QUEST 3 PASSTHROUGH AR SUPPORT)
+    // =========================================================================
+    const btnEnterVR = document.getElementById('btn-enter-vr');
+    const btnEnterVRLabel = document.getElementById('btn-enter-vr-label');
+    const btnEnterAR = document.getElementById('btn-enter-ar');
+    const statusDot = document.getElementById('xr-status-dot');
+    const statusText = document.getElementById('xr-status-text');
+    const httpsWarning = document.getElementById('https-warning');
+
+    let currentSession = null;
+    let currentSessionMode = null;
+
+    if (!window.isSecureContext) {
+      httpsWarning.classList.remove('hidden');
+    }
+
+    async function initWebXRSupport() {
+      if (!('xr' in navigator)) {
+        statusDot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-slate-400';
+        statusText.textContent = 'Desktop Preview Active (WebXR API not detected in this browser).';
+        btnEnterVRLabel.textContent = 'VR Not Supported Here';
+        return;
+      }
+
+      try {
+        const vrSupported = await navigator.xr.isSessionSupported('immersive-vr');
+        const arSupported = await navigator.xr.isSessionSupported('immersive-ar');
+
+        if (vrSupported) {
+          btnEnterVR.disabled = false;
+          statusDot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-emerald-400';
+          statusText.textContent = 'WebXR Ready! Click "Enter VR (Quest 3)" to hold "Hello" (Left) & "World" (Right).';
+        } else {
+          statusDot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-sky-400';
+          statusText.textContent = 'Desktop 3D Preview Mode — Open this page on your Meta Quest 3 to enter VR.';
+          btnEnterVRLabel.textContent = 'Open on Quest 3 for VR';
+        }
+
+        if (arSupported) {
+          btnEnterAR.classList.remove('hidden');
+        }
+      } catch (err) {
+        statusDot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-amber-400';
+        statusText.textContent = 'Desktop 3D Preview Mode active.';
+      }
+    }
+
+    async function startXRSession(mode) {
+      if (currentSession) {
+        await currentSession.end();
+        return;
+      }
+
+      try {
+        const sessionInit = {
+          optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking']
+        };
+
+        const session = await navigator.xr.requestSession(mode, sessionInit);
+        currentSession = session;
+        currentSessionMode = mode;
+
+        // Configure environment visibility for VR vs Quest 3 Passthrough AR
+        if (mode === 'immersive-ar') {
+          scene.background = null;
+          scene.fog = null;
+          vrEnvironmentGroup.visible = false;
+        } else {
+          scene.background = vrBackgroundColor;
+          scene.fog = new THREE.FogExp2(0x111827, 0.045);
+          vrEnvironmentGroup.visible = true;
+        }
+
+        // Hide desktop preview group while in XR (controllers take ownership)
+        desktopHandsPreviewGroup.visible = false;
+
+        renderer.xr.setSession(session);
+        btnEnterVRLabel.textContent = 'Exit VR';
+
+        session.addEventListener('end', () => {
+          currentSession = null;
+          currentSessionMode = null;
+          scene.background = vrBackgroundColor;
+          scene.fog = new THREE.FogExp2(0x111827, 0.045);
+          vrEnvironmentGroup.visible = true;
+          desktopHandsPreviewGroup.visible = true;
+
+          // Ensure both papers are re-attached to desktop preview slots
+          desktopLeftSlot.add(leftPaperObj.assembly);
+          desktopRightSlot.add(rightPaperObj.assembly);
+          leftPaperObj.assembly.position.set(0, 0, 0);
+          rightPaperObj.assembly.position.set(0, 0, 0);
+
+          btnEnterVRLabel.textContent = 'Enter VR (Quest 3)';
+        });
+      } catch (error) {
+        console.error('Failed to start WebXR session:', error);
+        statusText.textContent = `Could not start ${mode}: ${error.message || 'Check Quest headset permissions.'}`;
+      }
+    }
+
+    btnEnterVR.addEventListener('click', () => startXRSession('immersive-vr'));
+    btnEnterAR.addEventListener('click', () => startXRSession('immersive-ar'));
+
+    // =========================================================================
+    // 7. UI CONTROLS & DESKTOP INTERACTION HELPERS
+    // =========================================================================
+    let flippedBack = false;
+
+    document.getElementById('btn-reset-view').addEventListener('click', () => {
+      flippedBack = false;
+      camera.position.copy(defaultCamPos);
+      controls.target.copy(defaultCamTarget);
+      controls.update();
+    });
+
+    document.getElementById('btn-flip-papers').addEventListener('click', () => {
+      flippedBack = !flippedBack;
+      if (flippedBack) {
+        camera.position.set(0, 1.45, -0.95);
+        controls.target.set(0, 1.24, -0.25);
+      } else {
+        camera.position.copy(defaultCamPos);
+        controls.target.copy(defaultCamTarget);
+      }
+      controls.update();
+    });
+
+    const guideModal = document.getElementById('guide-modal');
+    document.getElementById('btn-toggle-guide').addEventListener('click', () => {
+      guideModal.classList.remove('hidden');
+    });
+    document.getElementById('btn-close-guide').addEventListener('click', () => {
+      guideModal.classList.add('hidden');
+    });
+    document.getElementById('btn-done-guide').addEventListener('click', () => {
+      guideModal.classList.add('hidden');
+    });
+
+    // =========================================================================
+    // 8. RESPONSIVE RESIZE & HIGH-REFRESH-RATE XR RENDER LOOP
+    // =========================================================================
+    window.addEventListener('resize', () => {
+      if (!renderer.xr.isPresenting) {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      }
+    });
+
+    const clock = new THREE.Clock();
+
+    function updatePaperAnimation(paperObj, elapsed, phaseOffset) {
+      // Smoothly interpolate trigger/grip reading zoom
+      const targetScale = paperObj.zoomedIn ? 1.18 : 1.0;
+      const targetPitchOffset = paperObj.zoomedIn ? 0.18 : 0.0;
+      const targetZOffset = paperObj.zoomedIn ? 0.04 : 0.0;
+
+      // Subtle organic idle motion in desktop preview; rock-solid tracking in VR
+      const idleBob = renderer.xr.isPresenting ? 0 : Math.sin(elapsed * 1.8 + phaseOffset) * 0.004;
+
+      paperObj.paperPivot.scale.lerp(
+        new THREE.Vector3(targetScale, targetScale, targetScale),
+        0.14
+      );
+      paperObj.paperPivot.position.y = THREE.MathUtils.lerp(
+        paperObj.paperPivot.position.y,
+        idleBob,
+        0.14
+      );
+      paperObj.paperPivot.position.z = THREE.MathUtils.lerp(
+        paperObj.paperPivot.position.z,
+        targetZOffset,
+        0.14
+      );
+      paperObj.paperPivot.rotation.x = THREE.MathUtils.lerp(
+        paperObj.paperPivot.rotation.x,
+        paperObj.baseRotation.x + targetPitchOffset,
+        0.14
+      );
+    }
+
+    renderer.setAnimationLoop(() => {
+      const elapsed = clock.getElapsedTime();
+
+      updatePaperAnimation(leftPaperObj, elapsed, 0);
+      updatePaperAnimation(rightPaperObj, elapsed, 1.4);
+
+      if (!renderer.xr.isPresenting) {
+        controls.update();
+      }
+
+      renderer.render(scene, camera);
+    });
+
+    // Initialize WebXR check on load
+    initWebXRSupport();
+  </script>
+</body>
+</html>
