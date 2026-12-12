@@ -510,6 +510,22 @@
                 </div>
             </div>
 
+            <!-- Stereo Display Selector -->
+            <div class="mb-4 text-left">
+                <label class="block text-xs uppercase tracking-wider text-amber-200/80 font-semibold mb-2 text-center">3D Display</label>
+                <div class="grid grid-cols-2 gap-2.5" id="stereo-mode-selector">
+                    <button type="button" data-stereo="off"
+                        class="diff-btn rounded-xl py-2.5 px-3 text-center cursor-pointer font-display font-bold text-xs sm:text-sm text-amber-200">
+                        Standard 2D
+                    </button>
+                    <button type="button" data-stereo="sbs"
+                        class="diff-btn rounded-xl py-2.5 px-3 text-center cursor-pointer font-display font-bold text-xs sm:text-sm text-amber-200">
+                        SBS 3D
+                    </button>
+                </div>
+                <p class="text-[10px] text-stone-400 text-center mt-1.5">SBS 3D displays left and right eye views side by side for a VR viewer.</p>
+            </div>
+
             <label for="chk-debug-mode"
                 class="mb-4 flex items-center justify-center gap-2.5 px-3.5 py-2 rounded-xl bg-stone-900/65 border border-amber-500/25 text-xs font-semibold tracking-wide text-amber-200/90 cursor-pointer select-none">
                 <input id="chk-debug-mode" type="checkbox"
@@ -1186,7 +1202,10 @@
                 this.scene.background = this.snowSkyTex;
                 this.scene.fog = new THREE.FogExp2(0xdbeafe, 0.0125);
 
-                this.camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 280);
+                this.stereoEnabled = new URLSearchParams(window.location.search).get('stereo') === 'sbs';
+                this.stereoCamera = new THREE.StereoCamera();
+                this.stereoCamera.eyeSep = 0.064;
+                this.camera = new THREE.PerspectiveCamera(62, (this.stereoEnabled ? window.innerWidth / 2 : window.innerWidth) / window.innerHeight, 0.2, 280);
                 this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
                 this.renderer.setSize(window.innerWidth, window.innerHeight);
                 this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -5983,6 +6002,49 @@
             // ==========================================
             // 7. STATE TRANSITIONS & INPUT BINDINGS
             // ==========================================
+            setStereoMode(enabled) {
+                this.stereoEnabled = !!enabled;
+                const selector = document.getElementById('stereo-mode-selector');
+                if (selector) {
+                    selector.querySelectorAll('[data-stereo]').forEach(btn => {
+                        btn.classList.toggle('active', (btn.dataset.stereo === 'sbs') === this.stereoEnabled);
+                    });
+                }
+                this.camera.aspect = (this.stereoEnabled ? window.innerWidth / 2 : window.innerWidth) / window.innerHeight;
+                this.camera.updateProjectionMatrix();
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+                const url = new URL(window.location.href);
+                if (this.stereoEnabled) url.searchParams.set('stereo', 'sbs');
+                else url.searchParams.delete('stereo');
+                window.history.replaceState({}, '', url);
+            }
+
+            renderGame() {
+                const width = window.innerWidth;
+                const height = window.innerHeight;
+                if (!this.stereoEnabled) {
+                    this.renderer.setScissorTest(false);
+                    this.renderer.setViewport(0, 0, width, height);
+                    this.renderer.render(this.scene, this.camera);
+                    return;
+                }
+
+                const eyeWidth = Math.floor(width / 2);
+                this.stereoCamera.update(this.camera);
+                this.renderer.setScissorTest(true);
+
+                this.renderer.setViewport(0, 0, eyeWidth, height);
+                this.renderer.setScissor(0, 0, eyeWidth, height);
+                this.renderer.render(this.scene, this.stereoCamera.cameraL);
+
+                const rightWidth = width - eyeWidth;
+                this.renderer.setViewport(eyeWidth, 0, rightWidth, height);
+                this.renderer.setScissor(eyeWidth, 0, rightWidth, height);
+                this.renderer.render(this.scene, this.stereoCamera.cameraR);
+
+                this.renderer.setScissorTest(false);
+            }
+
             startGame() {
                 sfx.init();
                 const config = DIFFICULTIES[this.difficultyKey];
@@ -6155,7 +6217,7 @@
 
             bindEvents() {
                 window.addEventListener('resize', () => {
-                    this.camera.aspect = window.innerWidth / window.innerHeight;
+                    this.camera.aspect = (this.stereoEnabled ? window.innerWidth / 2 : window.innerWidth) / window.innerHeight;
                     this.camera.updateProjectionMatrix();
                     this.renderer.setSize(window.innerWidth, window.innerHeight);
                 });
@@ -6375,6 +6437,10 @@
                 });
                 document.getElementById('btn-save-pause').addEventListener('click', () => downloadHtmlSnapshot('tm12.html'));
                 document.getElementById('btn-refresh-latest').addEventListener('click', refreshLatestVersion);
+                document.querySelectorAll('#stereo-mode-selector [data-stereo]').forEach(btn => {
+                    btn.addEventListener('click', () => this.setStereoMode(btn.dataset.stereo === 'sbs'));
+                });
+                this.setStereoMode(this.stereoEnabled);
                 document.getElementById('btn-start-game').addEventListener('click', () => this.startGame());
                 document.getElementById('btn-pause').addEventListener('click', () => this.pauseGame());
                 document.getElementById('btn-hud-menu').addEventListener('click', () => this.returnToMenu());
@@ -6410,7 +6476,7 @@
                 this.lastFrameTime = now;
 
                 this.update(dt);
-                this.renderer.render(this.scene, this.camera);
+                this.renderGame();
             }
         }
 
