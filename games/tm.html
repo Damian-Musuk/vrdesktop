@@ -1207,7 +1207,7 @@
                 this.stereoCamera.eyeSep = 0.064;
                 this.camera = new THREE.PerspectiveCamera(62, (this.stereoEnabled ? window.innerWidth / 2 : window.innerWidth) / window.innerHeight, 0.2, 280);
                 this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
-                this.renderer.setSize(window.innerWidth, window.innerHeight);
+                this.resizeStereoRenderer();
                 this.setupStereoHud();
                 this.syncStereoHud();
                 this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -6014,66 +6014,101 @@
                 }
                 this.camera.aspect = (this.stereoEnabled ? window.innerWidth / 2 : window.innerWidth) / window.innerHeight;
                 this.camera.updateProjectionMatrix();
-                this.renderer.setSize(window.innerWidth, window.innerHeight);
+                this.resizeStereoRenderer();
                 const url = new URL(window.location.href);
                 if (this.stereoEnabled) url.searchParams.set('stereo', 'sbs');
                 else url.searchParams.delete('stereo');
                 window.history.replaceState({}, '', url);
             }
 
+            resizeStereoRenderer() {
+                if (!this.renderer) return;
+                this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+                this.renderer.setSize(this.stereoEnabled ? window.innerWidth / 2 : window.innerWidth, window.innerHeight, false);
+                this.canvas.style.width = '100%';
+                this.canvas.style.height = '100%';
+            }
+
             setupStereoHud() {
-                const source = document.getElementById('hud-overlay');
-                if (!source || this.stereoHudReady) return;
+                if (this.stereoHudReady) return;
                 this.stereoHudReady = true;
-                this.stereoHudSource = source;
-                this.stereoHudClones = ['left', 'right'].map((eye, index) => {
+                this.stereoMirrorIds = ['damage-flash', 'hud-overlay', 'start-screen', 'pause-screen', 'victory-screen', 'gameover-screen'];
+                this.stereoHudSources = this.stereoMirrorIds
+                    .map(id => document.getElementById(id))
+                    .filter(Boolean);
+                this.stereoHudPanels = [0, 1].map((eye, index) => {
                     const panel = document.createElement('div');
                     panel.className = 'stereo-hud-eye';
-                    panel.style.cssText = 'position:fixed;top:0;bottom:0;width:calc(50vw - 7px);overflow:hidden;pointer-events:none;z-index:30;transform:scale(.92);transform-origin:top ' + (index ? 'left' : 'right') + ';';
+                    panel.style.cssText = 'position:fixed;top:0;bottom:0;width:calc(50vw - 7px);overflow:hidden;pointer-events:none;z-index:40;transform:scale(.96);transform-origin:top ' + (index ? 'left' : 'right') + ';';
                     panel.style.left = index ? 'calc(50vw + 7px)' : '0';
                     panel.addEventListener('click', event => {
-                        const target = event.target.closest('[data-stereo-source]');
-                        if (!target) return;
-                        const original = document.getElementById(target.dataset.stereoSource);
+                        const control = event.target.closest('[data-stereo-path]');
+                        if (!control) return;
+                        const root = this.stereoHudSources.find(item => item.id === control.dataset.stereoRoot);
+                        if (!root) return;
+                        const path = control.dataset.stereoPath.split('.').map(Number);
+                        let original = root;
+                        for (const childIndex of path) original = original && original.children[childIndex];
                         if (original && !original.disabled) original.click();
                     });
                     document.body.appendChild(panel);
                     return panel;
                 });
                 const style = document.createElement('style');
-                style.textContent = '.stereo-hud-eye > #hud-overlay{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;padding:12px!important;display:flex!important;}.stereo-hud-eye #debug-wrapper{position:absolute!important;right:8px!important;top:190px!important;}';
+                style.id = 'stereo-hud-style';
+                style.textContent = '.stereo-hud-eye .fixed.inset-0{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;}.stereo-hud-eye #minimap-container{width:clamp(104px,8vw,136px)!important;height:clamp(104px,8vw,136px)!important;aspect-ratio:1/1!important;flex:none!important;}.stereo-hud-eye canvas{max-width:100%;}';
                 document.head.appendChild(style);
                 this.syncStereoHud();
             }
 
             syncStereoHud() {
-                if (!this.stereoHudSource || !this.stereoHudClones) return;
-                const source = this.stereoHudSource;
-                this.stereoHudClones.forEach(panel => {
-                    const clone = source.cloneNode(true);
-                    clone.removeAttribute('id');
-                    clone.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;';
-                    clone.querySelectorAll('[id]').forEach(node => {
-                        node.dataset.stereoSource = node.id;
-                        node.removeAttribute('id');
+                if (!this.stereoHudSources || !this.stereoHudPanels) return;
+                this.stereoHudPanels.forEach(panel => {
+                    const clones = this.stereoHudSources.map(source => {
+                        const clone = source.cloneNode(true);
+                        clone.removeAttribute('id');
+                        clone.dataset.stereoMirror = source.id;
+                        clone.style.position = 'absolute';
+                        clone.style.inset = '0';
+                        clone.style.width = '100%';
+                        clone.style.height = '100%';
+                        clone.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+                        const controls = clone.querySelectorAll('button, [role="button"]');
+                        controls.forEach(control => {
+                            const sourceControl = source.querySelectorAll('button, [role="button"]')[Array.from(controls).indexOf(control)];
+                            if (!sourceControl) return;
+                            const path = [];
+                            let node = sourceControl;
+                            while (node && node !== source) {
+                                path.unshift(Array.prototype.indexOf.call(node.parentElement.children, node));
+                                node = node.parentElement;
+                            }
+                            control.dataset.stereoRoot = source.id;
+                            control.dataset.stereoPath = path.join('.');
+                        });
+                        const sourceCanvas = source.querySelector('#minimap-canvas');
+                        const targetCanvas = clone.querySelector('canvas');
+                        if (sourceCanvas && targetCanvas) {
+                            targetCanvas.width = sourceCanvas.width;
+                            targetCanvas.height = sourceCanvas.height;
+                            targetCanvas.style.width = '100%';
+                            targetCanvas.style.height = '100%';
+                            const ctx = targetCanvas.getContext('2d');
+                            if (ctx) ctx.drawImage(sourceCanvas, 0, 0);
+                        }
+                        return clone;
                     });
-                    panel.replaceChildren(clone);
-                    const sourceCanvas = source.querySelector('#minimap-canvas');
-                    const targetCanvas = clone.querySelector('canvas');
-                    if (sourceCanvas && targetCanvas) {
-                        targetCanvas.width = sourceCanvas.width;
-                        targetCanvas.height = sourceCanvas.height;
-                        const ctx = targetCanvas.getContext('2d');
-                        if (ctx) ctx.drawImage(sourceCanvas, 0, 0);
-                    }
-                    panel.style.display = this.stereoEnabled && !source.classList.contains('hidden') ? 'block' : 'none';
+                    panel.replaceChildren(...clones);
+                    panel.style.display = this.stereoEnabled ? 'block' : 'none';
                 });
-                source.style.visibility = this.stereoEnabled ? 'hidden' : '';
+                this.stereoHudSources.forEach(source => {
+                    source.style.visibility = this.stereoEnabled ? 'hidden' : '';
+                });
             }
 
             renderGame() {
-                const width = window.innerWidth;
-                const height = window.innerHeight;
+                const width = this.canvas.width;
+                const height = this.canvas.height;
                 if (!this.stereoEnabled) {
                     this.renderer.setScissorTest(false);
                     this.renderer.setViewport(0, 0, width, height);
@@ -6272,7 +6307,7 @@
                 window.addEventListener('resize', () => {
                     this.camera.aspect = (this.stereoEnabled ? window.innerWidth / 2 : window.innerWidth) / window.innerHeight;
                     this.camera.updateProjectionMatrix();
-                    this.renderer.setSize(window.innerWidth, window.innerHeight);
+                    this.resizeStereoRenderer();
                 });
 
                 window.addEventListener('keydown', (e) => {
