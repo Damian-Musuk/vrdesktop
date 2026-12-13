@@ -7,7 +7,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <title>3D Tower Maze v0.17</title>
+    <title>3D Tower Maze v0.18</title>
     <!-- Tailwind CSS from CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Three.js r128 from CDN -->
@@ -485,7 +485,7 @@
             <div class="mb-3 flex items-center justify-center gap-2">
                 <span id="game-version"
                     class="px-2.5 py-0.5 rounded-full bg-stone-900/80 border border-amber-500/30 text-[11px] font-mono font-semibold tracking-wider text-amber-300/90">
-                    v0.17
+                    v0.18
                 </span>
             </div>
             <p class="text-stone-300 text-sm sm:text-base mb-4 leading-relaxed">
@@ -688,6 +688,7 @@
          *  - v0.15 widens and vertically compacts the intro screen; in SBS mode each eye gets a full-width half-screen intro panel.
          *  - v0.16 adds invisible side boundaries along the castle approach path, keeping the player on the steps instead of snapping back when they stray onto the grass.
          *  - v0.17 lights the on-screen LEAP button while Space is held and updates the opening-screen version badge.
+         *  - v0.18 reopens the ground-floor castle exit and adds one lightweight slime that rises, wanders on the active floor, and respawns elsewhere after about a minute.
          *  - v0.14 makes the BM pursue the player, guarantees safe monster spawn positions, and adds a tower-view victory finale, gold door identity, and the Princess chamber layout.\n *  - Replaced the top-floor balcony key with an animated 3D Secret Treasure Chest easter egg that
          *    swings open with rising royal treasure, golden light, and erupting sparkle particles ("You found the Secret Treasure!").
          */
@@ -1266,6 +1267,9 @@
                 this.princessTransporterPhase = 0;
                 this.hazards = [];
                 this.balconyMonsters = [];
+                this.slimes = [];
+                this.slimeFloor = -1;
+                this.slimeRespawnTimer = 0;
                 this.balconyHoles = [];
                 this.torches = [];
                 this.snowOverlays = [];
@@ -3127,6 +3131,9 @@
                 this.pads = [];
                 this.hazards = [];
                 this.balconyMonsters = [];
+                this.slimes = [];
+                this.slimeFloor = -1;
+                this.slimeRespawnTimer = 0;
                 this.balconyHoles = [];
                 this.torches = [];
                 this.snowOverlays = [];
@@ -4643,7 +4650,8 @@
                     // Treat the whole approach and stairway as a corridor. The player
                     // is gently stopped at its invisible side walls instead of being
                     // pushed back to the castle entrance when stepping onto the grass.
-                    const minPathR = ep.balconyOuterRadius - 0.2;
+                    // Extend the corridor inside the outer wall so the doorway works in both directions.
+                    const minPathR = ep.balconyOuterRadius - rPlayer - 0.65;
                     const allowedHalfW = Math.max(1.15, ep.halfWidth - rPlayer * 0.45);
 
                     if (distFromAxis > outerWallLimit && distFromAxis >= minPathR && distFromAxis <= maxPathR + 0.8) {
@@ -4765,6 +4773,104 @@
                 }, 220);
             }
 
+
+            // One lightweight slime is active at a time, and only on the hero's floor.
+            createSlime(floorIdx) {
+                const config = DIFFICULTIES[this.difficultyKey];
+                const outerRadius = CONSTANTS.INNER_RADIUS + config.rings * CONSTANTS.RING_WIDTH + CONSTANTS.BALCONY_WIDTH;
+                const floorY = floorIdx * CONSTANTS.FLOOR_HEIGHT;
+                const group = new THREE.Group();
+                const puddleMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x064e3b, emissiveIntensity: 0.28, roughness: 0.28, transparent: true, opacity: 0.88 });
+                const bodyMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x14532d, emissiveIntensity: 0.32, roughness: 0.22 });
+                const eyeMat = new THREE.MeshBasicMaterial({ color: 0x052e16 });
+                const puddle = new THREE.Mesh(new THREE.SphereGeometry(0.78, 14, 10), puddleMat);
+                puddle.scale.set(1.35, 0.12, 1.0);
+                puddle.position.y = 0.08;
+                group.add(puddle);
+                const body = new THREE.Mesh(new THREE.SphereGeometry(0.57, 16, 12), bodyMat);
+                body.scale.set(1.12, 0.9, 1.0);
+                body.position.y = 0.43;
+                body.castShadow = true;
+                group.add(body);
+                for (const side of [-1, 1]) {
+                    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), eyeMat);
+                    eye.position.set(side * 0.19, 0.57, 0.43);
+                    group.add(eye);
+                }
+
+                let x = 0, z = 0;
+                for (let attempt = 0; attempt < 24; attempt++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const radius = CONSTANTS.INNER_RADIUS + 1.0 + Math.random() * Math.max(1, outerRadius - CONSTANTS.INNER_RADIUS - 3.0);
+                    const candidate = new THREE.Vector3(Math.cos(angle) * radius, floorY, Math.sin(angle) * radius);
+                    this.resolveEntityMazeWalls(candidate, 0.62, floorIdx);
+                    if (Math.hypot(candidate.x, candidate.z) < outerRadius - 0.9) {
+                        x = candidate.x; z = candidate.z; break;
+                    }
+                    x = Math.cos(angle) * (CONSTANTS.INNER_RADIUS + 1.4);
+                    z = Math.sin(angle) * (CONSTANTS.INNER_RADIUS + 1.4);
+                }
+                group.position.set(x, floorY, z);
+                group.scale.set(0.72, 0.08, 0.72);
+                this.towerGroup.add(group);
+                this.slimes.push({ group, body, puddle, floorIdx, age: 0, life: 60 + Math.random() * 4,
+                    heading: Math.random() * Math.PI * 2, turnTimer: 2 + Math.random() * 4, speed: 0.28 + Math.random() * 0.12 });
+            }
+
+            updateSlimes(dt) {
+                const floorIdx = this.player.currentFloor;
+                if (this.slimeFloor !== floorIdx) {
+                    for (const slime of this.slimes) this.towerGroup.remove(slime.group);
+                    this.slimes = [];
+                    this.slimeFloor = floorIdx;
+                    this.slimeRespawnTimer = 0.7;
+                }
+                if (this.slimes.length === 0) {
+                    this.slimeRespawnTimer -= dt;
+                    if (this.slimeRespawnTimer <= 0) this.createSlime(floorIdx);
+                    return;
+                }
+                const slime = this.slimes[0];
+                slime.age += dt;
+                const rise = Math.min(1, slime.age / 2.2);
+                const ease = rise * rise * (3 - 2 * rise);
+                slime.group.scale.set(0.72 + ease * 0.28, 0.08 + ease * 0.92, 0.72 + ease * 0.28);
+                slime.body.position.y = 0.12 + ease * 0.31;
+                slime.puddle.scale.set(1.35 - ease * 0.28, 0.12, 1.0 - ease * 0.18);
+                slime.body.scale.y = 0.55 + Math.sin(slime.age * 2.1) * 0.07;
+                if (slime.age > slime.life) {
+                    this.towerGroup.remove(slime.group);
+                    this.slimes = [];
+                    this.slimeRespawnTimer = 5 + Math.random() * 4;
+                    return;
+                }
+                if (slime.age < 2.2) return;
+                slime.turnTimer -= dt;
+                if (slime.turnTimer <= 0) {
+                    slime.heading += (Math.random() - 0.5) * 1.8;
+                    slime.turnTimer = 3 + Math.random() * 5;
+                }
+                const floorY = floorIdx * CONSTANTS.FLOOR_HEIGHT;
+                const config = DIFFICULTIES[this.difficultyKey];
+                const maxRadius = CONSTANTS.INNER_RADIUS + config.rings * CONSTANTS.RING_WIDTH + CONSTANTS.BALCONY_WIDTH - 1.0;
+                const next = slime.group.position.clone();
+                next.x += Math.sin(slime.heading) * slime.speed * dt;
+                next.z += Math.cos(slime.heading) * slime.speed * dt;
+                next.y = floorY;
+                const beforeX = next.x, beforeZ = next.z;
+                this.resolveEntityMazeWalls(next, 0.62, floorIdx);
+                const hitWall = Math.hypot(next.x - beforeX, next.z - beforeZ) > 0.025;
+                if (hitWall || Math.hypot(next.x, next.z) > maxRadius) {
+                    slime.heading += Math.PI * (0.65 + Math.random() * 0.35);
+                    slime.turnTimer = 1.5 + Math.random() * 2.5;
+                } else {
+                    slime.group.position.x = next.x;
+                    slime.group.position.z = next.z;
+                }
+                slime.group.rotation.y = slime.heading;
+                slime.group.position.y = floorY + Math.sin(slime.age * 2.4) * 0.035;
+            }
+
             // ==========================================
             // 6. FRAME UPDATE LOOP
             // ==========================================
@@ -4783,7 +4889,8 @@
                 if (this.state !== 'PLAYING') return;
 
                 this.elapsedTime += dt;
-                if (this.player.teleportCooldown > 0) this.player.teleportCooldown -= dt;
+                this.updateSlimes(dt);
+                if (this.player.teleportCooldown > 0 this.player.teleportCooldown -= dt;
                 if (this.player.invulnTimer > 0) this.player.invulnTimer -= dt;
                 if (this.princess && this.princess.invulnTimer > 0) this.princess.invulnTimer -= dt;
 
