@@ -7,7 +7,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <title>3D Tower Maze v0.14</title>
+    <title>3D Tower Maze v0.15</title>
     <!-- Tailwind CSS from CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Three.js r128 from CDN -->
@@ -49,6 +49,19 @@
             top: 0;
             left: 0;
             z-index: 1;
+        }
+
+        /* Welcome screen: wider and more compact, with a full half-screen card per SBS eye. */
+        #start-screen > .glass-panel {
+            max-width: 68rem;
+            max-height: calc(100vh - 1.5rem);
+            padding: clamp(0.8rem, 1.8vh, 1.35rem) clamp(1rem, 2.2vw, 2rem);
+            overflow-y: auto;
+        }
+
+        .stereo-hud-eye [data-stereo-source="start-screen"] > .glass-panel {
+            width: 100% !important;
+            max-width: 100% !important;
         }
 
         /* Fantasy Stone & Gold Glassmorphism panels */
@@ -438,9 +451,9 @@
     <!-- Start Screen Overlay -->
     <div id="start-screen"
         class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-stone-950/55 backdrop-blur-sm">
-        <div class="glass-panel max-w-lg w-full rounded-3xl p-6 sm:p-8 text-center relative overflow-hidden">
+        <div class="glass-panel max-w-5xl w-full rounded-3xl p-4 sm:p-5 text-center relative overflow-hidden">
             <!-- Top Row: Save Button + Header Badge + Latest Version Refresh Button -->
-            <div class="flex items-center justify-between gap-2 mb-3">
+            <div class="flex items-center justify-between gap-2 mb-2">
                 <div
                     class="inline-block px-3.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-semibold tracking-widest uppercase mx-auto">
                     Enchanted Keep Labyrinth
@@ -465,10 +478,10 @@
             <div class="mb-3 flex items-center justify-center gap-2">
                 <span id="game-version"
                     class="px-2.5 py-0.5 rounded-full bg-stone-900/80 border border-amber-500/30 text-[11px] font-mono font-semibold tracking-wider text-amber-300/90">
-                    v0.14
+                    v0.15
                 </span>
             </div>
-            <p class="text-stone-300 text-sm sm:text-base mb-6 leading-relaxed">
+            <p class="text-stone-300 text-sm sm:text-base mb-4 leading-relaxed">
                 Ascend the ancient castle keep. Evade wall-phasing <span class="text-purple-300 font-semibold">Zap
                     Bats</span>, unlock <span class="text-cyan-300 font-semibold">Lift Doors</span>, gather every <span
                     class="text-amber-300 font-semibold">Arcane Shard</span> to ignite the Crown Altar, and rescue the
@@ -476,22 +489,22 @@
             </p>
 
             <!-- Tower Height / Difficulty Selector -->
-            <div class="mb-5 text-left">
+            <div class="mb-3 text-left">
                 <label
                     class="block text-xs uppercase tracking-wider text-amber-200/80 font-semibold mb-2 text-center">Select
                     Castle Keep Tier</label>
                 <div class="grid grid-cols-3 gap-2.5" id="difficulty-selector">
-                    <button data-diff="easy" class="diff-btn active rounded-2xl p-3 text-center cursor-pointer">
+                    <button data-diff="easy" class="diff-btn active rounded-2xl p-2.5 text-center cursor-pointer">
                         <div class="font-display font-bold text-xs sm:text-sm text-amber-200 leading-tight break-words">
                             WATCH<br>TOWER</div>
                         <div class="text-xs text-stone-400 mt-0.5">3 Floors · Day</div>
                     </button>
-                    <button data-diff="medium" class="diff-btn rounded-2xl p-3 text-center cursor-pointer">
+                    <button data-diff="medium" class="diff-btn rounded-2xl p-2.5 text-center cursor-pointer">
                         <div class="font-display font-bold text-xs sm:text-sm text-amber-300 leading-tight">
                             CITADEL<br>KEEP</div>
                         <div class="text-xs text-stone-400 mt-0.5">5 Floors · Snow</div>
                     </button>
-                    <button data-diff="hard" class="diff-btn rounded-2xl p-3 text-center cursor-pointer">
+                    <button data-diff="hard" class="diff-btn rounded-2xl p-2.5 text-center cursor-pointer">
                         <div class="font-display font-bold text-xs sm:text-sm text-rose-400 leading-tight">
                             GRAND<br>SPIRE</div>
                         <div class="text-xs text-stone-400 mt-0.5">7 Floors · Dark</div>
@@ -506,26 +519,26 @@
                     Placement</label>
                 <div class="grid grid-cols-2 gap-2.5" id="control-placement-selector">
                     <button type="button" data-placement="left"
-                        class="placement-btn diff-btn active rounded-xl py-2.5 px-3 text-center cursor-pointer font-display font-bold text-xs sm:text-sm text-amber-200">
+                        class="placement-btn diff-btn active rounded-xl py-2 px-3 text-center cursor-pointer font-display font-bold text-xs sm:text-sm text-amber-200">
                         Joystick Left
                     </button>
                     <button type="button" data-placement="right"
-                        class="placement-btn diff-btn rounded-xl py-2.5 px-3 text-center cursor-pointer font-display font-bold text-xs sm:text-sm text-amber-200">
+                        class="placement-btn diff-btn rounded-xl py-2 px-3 text-center cursor-pointer font-display font-bold text-xs sm:text-sm text-amber-200">
                         Joystick Right
                     </button>
                 </div>
             </div>
 
             <!-- Stereo Display Selector -->
-            <div class="mb-4 text-left">
-                <label class="block text-xs uppercase tracking-wider text-amber-200/80 font-semibold mb-2 text-center">3D Display</label>
+            <div class="mb-3 text-left">
+                <label class="block text-xs uppercase tracking-wider text-amber-200/80 font-semibold mb-1.5 text-center">3D Display</label>
                 <div class="grid grid-cols-2 gap-2.5" id="stereo-mode-selector">
                     <button type="button" data-stereo="off"
-                        class="diff-btn rounded-xl py-2.5 px-3 text-center cursor-pointer font-display font-bold text-xs sm:text-sm text-amber-200">
+                        class="diff-btn rounded-xl py-2 px-3 text-center cursor-pointer font-display font-bold text-xs sm:text-sm text-amber-200">
                         Standard 2D
                     </button>
                     <button type="button" data-stereo="sbs"
-                        class="diff-btn rounded-xl py-2.5 px-3 text-center cursor-pointer font-display font-bold text-xs sm:text-sm text-amber-200">
+                        class="diff-btn rounded-xl py-2 px-3 text-center cursor-pointer font-display font-bold text-xs sm:text-sm text-amber-200">
                         SBS 3D
                     </button>
                 </div>
@@ -533,14 +546,14 @@
             </div>
 
             <label for="chk-debug-mode"
-                class="mb-4 flex items-center justify-center gap-2.5 px-3.5 py-2 rounded-xl bg-stone-900/65 border border-amber-500/25 text-xs font-semibold tracking-wide text-amber-200/90 cursor-pointer select-none">
+                class="mb-3 flex items-center justify-center gap-2.5 px-3.5 py-1.5 rounded-xl bg-stone-900/65 border border-amber-500/25 text-xs font-semibold tracking-wide text-amber-200/90 cursor-pointer select-none">
                 <input id="chk-debug-mode" type="checkbox"
                     class="w-4 h-4 rounded accent-amber-500 bg-stone-800 border-amber-600 cursor-pointer">
                 <span>Enable DEBUG Mode</span>
             </label>
 
             <button id="btn-start-game"
-                class="w-full py-4 rounded-2xl btn-glow font-display font-bold text-lg tracking-wider text-amber-50 uppercase cursor-pointer">
+                class="w-full py-3 rounded-2xl btn-glow font-display font-bold text-lg tracking-wider text-amber-50 uppercase cursor-pointer">
                 Enter The Keep
             </button>
         </div>
@@ -665,6 +678,7 @@
          *  - Removed old CROWN ALTAR LIT victory overlay trigger; touching the Summit Crown Altar with all
          *    Arcane Shards now activates the altar (`altarActivated = true`) and unlocks the Gold Summit Door
          *    with the toast message: "Crown Altar Lit! The Gold Door is now unlocked."
+         *  - v0.15 widens and vertically compacts the intro screen; in SBS mode each eye gets a full-width half-screen intro panel.
          *  - v0.14 makes the BM pursue the player, guarantees safe monster spawn positions, and adds a tower-view victory finale, gold door identity, and the Princess chamber layout.\n *  - Replaced the top-floor balcony key with an animated 3D Secret Treasure Chest easter egg that
          *    swings open with rising royal treasure, golden light, and erupting sparkle particles ("You found the Secret Treasure!").
          */
