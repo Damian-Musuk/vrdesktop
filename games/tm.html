@@ -7,7 +7,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <title>3D Tower Maze v0.15</title>
+    <title>3D Tower Maze v0.16</title>
     <!-- Tailwind CSS from CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Three.js r128 from CDN -->
@@ -679,6 +679,7 @@
          *    Arcane Shards now activates the altar (`altarActivated = true`) and unlocks the Gold Summit Door
          *    with the toast message: "Crown Altar Lit! The Gold Door is now unlocked."
          *  - v0.15 widens and vertically compacts the intro screen; in SBS mode each eye gets a full-width half-screen intro panel.
+         *  - v0.16 adds invisible side boundaries along the castle approach path, keeping the player on the steps instead of snapping back when they stray onto the grass.
          *  - v0.14 makes the BM pursue the player, guarantees safe monster spawn positions, and adds a tower-view victory finale, gold door identity, and the Princess chamber layout.\n *  - Replaced the top-floor balcony key with an animated 3D Secret Treasure Chest easter egg that
          *    swings open with rising royal treasure, golden light, and erupting sparkle particles ("You found the Secret Treasure!").
          */
@@ -4631,20 +4632,27 @@
 
                     const lateralDist = Math.abs(angDiff) * distFromAxis;
                     const maxPathR = ep.endR - 0.6;
-                    const allowedHalfW = (distFromAxis <= ep.balconyOuterRadius + 1.2) ? 1.55 : ep.halfWidth;
+                    // Treat the whole approach and stairway as a corridor. The player
+                    // is gently stopped at its invisible side walls instead of being
+                    // pushed back to the castle entrance when stepping onto the grass.
+                    const minPathR = ep.balconyOuterRadius - 0.2;
+                    const allowedHalfW = Math.max(1.15, ep.halfWidth - rPlayer * 0.45);
 
-                    if (distFromAxis > outerWallLimit && lateralDist < allowedHalfW + 0.35) {
+                    if (distFromAxis > outerWallLimit && distFromAxis >= minPathR && distFromAxis <= maxPathR + 0.8) {
                         onExteriorPath = true;
                         if (lateralDist > allowedHalfW) {
                             const clampedTheta = pathCenterTheta + Math.sign(angDiff) * (allowedHalfW / Math.max(0.1, distFromAxis));
                             p.x = Math.cos(clampedTheta) * distFromAxis;
                             p.z = Math.sin(clampedTheta) * distFromAxis;
                         }
-                        if (distFromAxis > maxPathR) {
-                            const clampedTheta = this.getPathCenterTheta(maxPathR) + Math.sign(angDiff) * Math.min(Math.abs(angDiff), allowedHalfW / maxPathR);
-                            p.x = Math.cos(clampedTheta) * maxPathR;
-                            p.z = Math.sin(clampedTheta) * maxPathR;
-                        }
+                    }
+
+                    if (onExteriorPath && distFromAxis > maxPathR) {
+                        const endTheta = this.getPathCenterTheta(maxPathR);
+                        const endAngDiff = Math.atan2(Math.sin(playerTheta - endTheta), Math.cos(playerTheta - endTheta));
+                        const clampedTheta = endTheta + Math.max(-allowedHalfW / maxPathR, Math.min(allowedHalfW / maxPathR, endAngDiff));
+                        p.x = Math.cos(clampedTheta) * maxPathR;
+                        p.z = Math.sin(clampedTheta) * maxPathR;
                     }
                 }
 
