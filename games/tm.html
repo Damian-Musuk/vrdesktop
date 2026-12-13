@@ -6307,6 +6307,20 @@
 
                 window.addEventListener('keydown', (e) => {
                     this.keys[e.code] = true;
+
+                    // Quick display mode hotkeys: 2 = normal 2D, 3 = side-by-side stereo.
+                    const typing = e.target && (
+                        e.target.isContentEditable ||
+                        ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)
+                    );
+                    if (!typing && !e.repeat && e.code === 'Digit2') {
+                        e.preventDefault();
+                        this.setStereoMode(false);
+                    } else if (!typing && !e.repeat && e.code === 'Digit3') {
+                        e.preventDefault();
+                        this.setStereoMode(true);
+                    }
+
                     if (e.code === 'Escape' || e.code === 'KeyP') {
                         if (this.state === 'PLAYING') this.pauseGame();
                         else if (this.state === 'PAUSED') this.resumeGame();
