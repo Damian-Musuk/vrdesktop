@@ -7,7 +7,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <title>3D Tower Maze v0.18</title>
+    <title>3D Tower Maze v0.19</title>
     <!-- Tailwind CSS from CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Three.js r128 from CDN -->
@@ -485,7 +485,7 @@
             <div class="mb-3 flex items-center justify-center gap-2">
                 <span id="game-version"
                     class="px-2.5 py-0.5 rounded-full bg-stone-900/80 border border-amber-500/30 text-[11px] font-mono font-semibold tracking-wider text-amber-300/90">
-                    v0.18
+                    v0.19
                 </span>
             </div>
             <p class="text-stone-300 text-sm sm:text-base mb-4 leading-relaxed">
@@ -689,6 +689,7 @@
          *  - v0.16 adds invisible side boundaries along the castle approach path, keeping the player on the steps instead of snapping back when they stray onto the grass.
          *  - v0.17 lights the on-screen LEAP button while Space is held and updates the opening-screen version badge.
          *  - v0.18 reopens the ground-floor castle exit and adds one lightweight slime that rises, wanders on the active floor, and respawns elsewhere after about a minute.
+         *  - v0.19 fixes a missing closing parenthesis in the main update loop that prevented the game script and opening-screen controls from loading.
          *  - v0.14 makes the BM pursue the player, guarantees safe monster spawn positions, and adds a tower-view victory finale, gold door identity, and the Princess chamber layout.\n *  - Replaced the top-floor balcony key with an animated 3D Secret Treasure Chest easter egg that
          *    swings open with rising royal treasure, golden light, and erupting sparkle particles ("You found the Secret Treasure!").
          */
@@ -4890,7 +4891,7 @@
 
                 this.elapsedTime += dt;
                 this.updateSlimes(dt);
-                if (this.player.teleportCooldown > 0 this.player.teleportCooldown -= dt;
+                if (this.player.teleportCooldown > 0) this.player.teleportCooldown -= dt;
                 if (this.player.invulnTimer > 0) this.player.invulnTimer -= dt;
                 if (this.princess && this.princess.invulnTimer > 0) this.princess.invulnTimer -= dt;
 
