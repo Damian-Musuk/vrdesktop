@@ -7,7 +7,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <title>3D Tower Maze v0.16</title>
+    <title>3D Tower Maze v0.17</title>
     <!-- Tailwind CSS from CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Three.js r128 from CDN -->
@@ -213,7 +213,14 @@
                 filter: drop-shadow(0 0 19px rgba(251, 191, 36, .9));
             }
         }
-    </style>
+            /* Keyboard Space feedback for the on-screen LEAP control. */
+        #btn-mobile-jump.leap-key-active {
+            filter: brightness(1.4);
+            transform: scale(1.07);
+            border-color: #fef08a;
+            box-shadow: 0 0 18px rgba(250, 204, 21, 0.95), 0 0 38px rgba(217, 119, 6, 0.75), inset 0 1px 0 rgba(254, 243, 199, 0.7);
+        }
+</style>
 
 </head>
 
@@ -478,7 +485,7 @@
             <div class="mb-3 flex items-center justify-center gap-2">
                 <span id="game-version"
                     class="px-2.5 py-0.5 rounded-full bg-stone-900/80 border border-amber-500/30 text-[11px] font-mono font-semibold tracking-wider text-amber-300/90">
-                    v0.15
+                    v0.17
                 </span>
             </div>
             <p class="text-stone-300 text-sm sm:text-base mb-4 leading-relaxed">
@@ -680,6 +687,7 @@
          *    with the toast message: "Crown Altar Lit! The Gold Door is now unlocked."
          *  - v0.15 widens and vertically compacts the intro screen; in SBS mode each eye gets a full-width half-screen intro panel.
          *  - v0.16 adds invisible side boundaries along the castle approach path, keeping the player on the steps instead of snapping back when they stray onto the grass.
+         *  - v0.17 lights the on-screen LEAP button while Space is held and updates the opening-screen version badge.
          *  - v0.14 makes the BM pursue the player, guarantees safe monster spawn positions, and adds a tower-view victory finale, gold door identity, and the Princess chamber layout.\n *  - Replaced the top-floor balcony key with an animated 3D Secret Treasure Chest easter egg that
          *    swings open with rising royal treasure, golden light, and erupting sparkle particles ("You found the Secret Treasure!").
          */
@@ -6329,6 +6337,9 @@
 
                 window.addEventListener('keydown', (e) => {
                     this.keys[e.code] = true;
+                    if (e.code === 'Space' && this.state === 'PLAYING') {
+                        document.getElementById('btn-mobile-jump').classList.add('leap-key-active');
+                    }
 
                     // Quick display mode hotkeys: 2 = normal 2D, 3 = side-by-side stereo.
                     const typing = e.target && (
@@ -6362,6 +6373,13 @@
 
                 window.addEventListener('keyup', (e) => {
                     this.keys[e.code] = false;
+                    if (e.code === 'Space') {
+                        document.getElementById('btn-mobile-jump').classList.remove('leap-key-active');
+                    }
+                });
+                window.addEventListener('blur', () => {
+                    this.keys['Space'] = false;
+                    document.getElementById('btn-mobile-jump').classList.remove('leap-key-active');
                 });
 
                 const onPointerDown = (x, y) => {
